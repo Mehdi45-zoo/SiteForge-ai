@@ -1,52 +1,189 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { openai } from "@/lib/openai";
 import { siteSchema } from "@/lib/site-schema";
 import { requireUser } from "@/lib/require-user";
 
-const inputSchema=z.object({
-  prompt:z.string().min(8).max(4000),
-  business:z.string().max(100).optional(),
-  projectId:z.string().uuid().optional().or(z.literal("")),
-  existingSite:siteSchema.nullable().optional()
+const inputSchema = z.object({
+  prompt: z.string().min(8).max(4000),
+  business: z.string().max(100).optional(),
+  projectId: z.string().uuid().optional().or(z.literal("")),
+  existingSite: siteSchema.nullable().optional()
 });
 
-export async function POST(request:Request) {
+export async function POST(request: Request) {
   try {
-    const {supabase,user}=await requireUser();
-    const parsed=inputSchema.safeParse(await request.json());
-    if(!parsed.success)return NextResponse.json({error:"Please provide a more detailed description."},{status:400});
-    if(!process.env.OPENAI_API_KEY)return NextResponse.json({error:"AI generation is not configured yet. Add OPENAI_API_KEY to your environment."},{status:503});
-    const {prompt,business,projectId,existingSite}=parsed.data;
-    if(projectId){
-      const {data:owned}=await supabase.from("projects").select("id").eq("id",projectId).eq("user_id",user.id).single();
-      if(!owned)return NextResponse.json({error:"Project not found."},{status:404});
+    const { supabase, user } = await requireUser();
+    const parsed = inputSchema.safeParse(await request.json());
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Please provide a more detailed description." },
+        { status: 400 }
+      );
     }
-    const instructions=`You are a senior web designer. Create clean, conversion-focused small-business website content and design. Return ONLY valid JSON matching this schema: {"siteName":string,"businessType":string,"description":string,"theme":{"primary":"#RRGGBB","background":"#RRGGBB","text":"#RRGGBB","accent":"#RRGGBB"},"sections":[{"type":"hero|features|about|services|gallery|testimonials|contact|footer","eyebrow"?:string,"title"?:string,"subtitle"?:string,"body"?:string,"items"?:[{"title":string,"description":string}],"buttonText"?:string,"buttonHref"?:string}]}. Use 4-8 sections. Keep claims factual; never invent address, phone, opening hours, testimonials, awards or credentials. Use placeholders such as "Add your phone number" when missing. No external scripts, HTML, CSS or executable code.`;
-    const userPrompt=existingSite
-      ? `Update this existing website based on the user's change request. Preserve information that was not asked to change. Existing site JSON: ${JSON.stringify(existingSite)}\nChange request: ${prompt}`
-      : `Business name: ${business||"Not provided"}\nWebsite brief: ${prompt}`;
-    const completion=await openai.chat.completions.create({
-      model:process.env.OPENAI_MODEL||"gpt-4.1-mini",
-      temperature:0.7,
-      response_format:{type:"json_object"},
-      messages:[{role:"system",content:instructions},{role:"user",content:userPrompt}]
-    });
-    const raw=completion.choices[0]?.message?.content;
-    if(!raw)throw new Error("The AI returned an empty response.");
-    const site=siteSchema.parse(JSON.parse(raw));
-    const name=site.siteName.slice(0,80);
+
+    const { prompt, business, projectId, existingSite } = parsed.data;
+
+    if (projectId) {
+      const { data: owned } = await supabase
+        .from("projects")
+        .select("id")
+        .eq("id", projectId)
+        .eq("user_id", user.id)
+        .single();
+
+      if (!owned) {
+        return NextResponse.json(
+          { error: "Project not found." },
+          { status: 404 }
+        );
+      }
+    }
+
+    const text = prompt.toLowerCase();
+
+    const businessType =
+      text.includes("construction") ? "Construction" :
+      text.includes("restaurant") ? "Restaurant" :
+      text.includes("bakery") ? "Bakery" :
+      text.includes("cleaning") ? "Cleaning" :
+      text.includes("mechanic") ? "Automotive" :
+      text.includes("landscaping") ? "Landscaping" :
+      "Professional Services";
+
+    const name = business?.trim() ||
+      `${businessType} Business`;
+
+    const color =
+      text.includes("orange") ? "#F97316" :
+      text.includes("green") ? "#16A34A" :
+      text.includes("red") ? "#DC2626" :
+      text.includes("purple") ? "#9333EA" :
+      text.includes("blue") ? "#2563EB" :
+      null;
+
+    const site = siteSchema.parse(
+      existingSite
+        ? {
+            ...existingSite,
+            theme: {
+              ...existingSite.theme,
+              primary: color || existingSite.theme.primary,
+              background: text.includes("dark")
+                ? "#111827"
+                : text.includes("light")
+                ? "#FFFFFF"
+                : existingSite.theme.background,
+              text: text.includes("dark")
+                ? "#FFFFFF"
+                : text.includes("light")
+                ? "#111827"
+                : existingSite.theme.text
+            }
+          }
+        : {
+            siteName: name,
+            businessType,
+            description: `Discover ${name} and our services.`,
+            theme: {
+              primary: color || "#2563EB",
+              background: text.includes("dark")
+                ? "#111827" : "#FFFFFF",
+              text: text.includes("dark")
+                ? "#FFFFFF" : "#111827",
+              accent: "#F59E0B"
+            },
+            sections: [
+              {
+                type: "hero",
+                eyebrow: businessType,
+                title: `Welcome to ${name}`,
+                subtitle: "Discover our services.",
+                buttonText: "Contact Us",
+                buttonHref: "#contact"
+              },
+              {
+                type: "services",
+                title: "Our Services",
+                items: [
+                  {
+                    title: "Service One",
+                    description: "Add your service details."
+                  },
+                  {
+                    title: "Service Two",
+                    description: "Describe your second service."
+                  },
+                  {
+                    title: "Service Three",
+                    description: "Add another service."
+                  }
+                ]
+              },
+              {
+                type: "about",
+                title: "About Us",
+                body: "Introduce your business, experience and values."
+              },
+              {
+                type: "contact",
+                title: "Contact Us",
+                body: "Add your contact information."
+              },
+              {
+                type: "footer",
+                title: name,
+                body: "All rights reserved."
+              }
+            ]
+          }
+    );
+
+    const projectName = site.siteName.slice(0, 80);
+
     let saved;
-    if(projectId){
-      const result=await supabase.from("projects").update({name,site_data:site,updated_at:new Date().toISOString()}).eq("id",projectId).eq("user_id",user.id).select("id").single();
-      if(result.error)throw result.error;saved=result.data;
-    }else{
-      const result=await supabase.from("projects").insert({user_id:user.id,name,site_data:site}).select("id").single();
-      if(result.error)throw result.error;saved=result.data;
+
+    if (projectId) {
+      const result = await supabase
+        .from("projects")
+        .update({
+          name: projectName,
+          site_data: site,
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", projectId)
+        .eq("user_id", user.id)
+        .select("id")
+        .single();
+
+      if (result.error) throw result.error;
+      saved = result.data;
+    } else {
+      const result = await supabase
+        .from("projects")
+        .insert({
+          user_id: user.id,
+          name: projectName,
+          site_data: site
+        })
+        .select("id")
+        .single();
+
+      if (result.error) throw result.error;
+      saved = result.data;
     }
-    return NextResponse.json({site,projectId:saved.id});
-  }catch(error){
-    console.error("generation_error",error);
-    return NextResponse.json({error:error instanceof Error?error.message:"Website generation failed."},{status:500});
+
+    return NextResponse.json({
+      site,
+      projectId: saved.id
+    });
+
+  } catch (error) {
+    console.error("generation_error", error);
+
+    return NextResponse.json(
+      { error: "Website generation failed." },
+      { status: 500 }
+    );
   }
 }
