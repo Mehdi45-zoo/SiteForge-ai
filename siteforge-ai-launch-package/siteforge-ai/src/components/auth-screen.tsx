@@ -5,9 +5,13 @@ import { useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, LoaderCircle, MailCheck, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Wordmark } from "@/components/wordmark";
+import { templateQuery } from "@/lib/templates";
+import type { TemplateId } from "@/lib/types";
 
-export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
+export function AuthScreen({ mode, templateId }: { mode: "login" | "signup"; templateId?: TemplateId }) {
   const signup = mode === "signup";
+  const query = templateQuery(templateId);
+  const afterAuth = templateId ? "/builder" + query : "/dashboard";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
@@ -25,15 +29,15 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
       if (signup) {
         const { data, error } = await supabase.auth.signUp({
           email, password,
-          options: { emailRedirectTo: `${window.location.origin}/auth/callback` }
+          options: { emailRedirectTo: `${window.location.origin}/auth/callback${query}` }
         });
         if (error) throw error;
-        if (data.session) window.location.assign("/dashboard");
+        if (data.session) window.location.assign(afterAuth);
         else setDone(true);
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        window.location.assign("/dashboard");
+        window.location.assign(afterAuth);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
@@ -55,7 +59,7 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
               <div className="sf-icon-tile"><MailCheck size={28} /></div>
               <h1>Check your inbox.</h1>
               <p>We sent a confirmation link to <strong>{email}</strong>. Confirm your email, then sign in.</p>
-              <Link href="/login" className="sf-button sf-primary">Go to sign in <ArrowRight size={16} /></Link>
+              <Link href={"/login" + query} className="sf-button sf-primary">Go to sign in <ArrowRight size={16} /></Link>
             </div>
           ) : (
             <>
@@ -79,7 +83,7 @@ export function AuthScreen({ mode }: { mode: "login" | "signup" }) {
               </form>
               <p className="sf-auth-alternate">
                 {signup ? "Already have an account?" : "New to SiteForge?"}{" "}
-                <Link href={signup ? "/login" : "/signup"}>{signup ? "Sign in" : "Create an account"}</Link>
+                <Link href={(signup ? "/login" : "/signup") + query}>{signup ? "Sign in" : "Create an account"}</Link>
               </p>
             </>
           )}

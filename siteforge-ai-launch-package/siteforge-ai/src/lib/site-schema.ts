@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { templateIds } from "./types";
 
 const section = z.object({
   type: z.enum(["hero", "features", "about", "services", "gallery", "testimonials", "contact", "footer"]),
@@ -12,6 +13,7 @@ const section = z.object({
 });
 
 export const siteSchema = z.object({
+  templateId: z.enum(templateIds).optional(),
   siteName: z.string().min(1).max(80),
   businessType: z.string().min(1).max(80),
   description: z.string().max(500),

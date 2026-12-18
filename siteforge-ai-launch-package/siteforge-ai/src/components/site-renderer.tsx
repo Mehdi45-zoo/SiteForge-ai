@@ -1,7 +1,10 @@
 import Link from "next/link";
+import { TemplateSite } from "./template-site";
+import { getTemplate } from "@/lib/templates";
 import type { SiteDocument } from "@/lib/types";
 
 export function SiteRenderer({ site }: { site: SiteDocument }) {
+  if (getTemplate(site.templateId)) return <TemplateSite site={site} />;
   const t = site.theme;
   const isEditorial = /bakery|restaurant/i.test(site.businessType);
   const hasContact = site.sections.some(s => s.type === "contact");

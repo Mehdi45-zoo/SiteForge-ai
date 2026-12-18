@@ -17,16 +17,17 @@ const starters = [
 ];
 const edits = ["Change the primary color to blue.", "Use a dark background.", "Use a light background."];
 
-export function Builder({ userEmail, initialProject }: { userEmail: string; initialProject?: Project }) {
-  const [prompt, setPrompt] = useState("");
-  const [business, setBusiness] = useState(initialProject?.site_data?.siteName || "");
-  const [site, setSite] = useState<SiteDocument | null>(initialProject?.site_data || null);
+export function Builder({ userEmail, initialProject, initialSite }: { userEmail: string; initialProject?: Project; initialSite?: SiteDocument }) {
+  const [prompt, setPrompt] = useState(initialSite ? "Save this template as my website." : "");
+  const [business, setBusiness] = useState(initialProject?.site_data?.siteName || initialSite?.siteName || "");
+  const [site, setSite] = useState<SiteDocument | null>(initialProject?.site_data || initialSite || null);
   const [projectId, setProjectId] = useState(initialProject?.id || "");
   const [mobile, setMobile] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const log = useRef<HTMLDivElement>(null);
+  const unsavedTemplate = Boolean(site?.templateId && !projectId);
 
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
@@ -75,20 +76,20 @@ export function Builder({ userEmail, initialProject }: { userEmail: string; init
         <section className="sf-chat" aria-label="Design assistant">
           <div className="sf-chat-header"><span className="sf-chat-symbol"><Sparkles size={19} /></span><div><h1>Forge Studio</h1><p>Template assistant</p></div><span className="sf-mode">Demo</span></div>
           <div ref={log} className="sf-chat-log" role="log" aria-live="polite">
-            <div className="sf-chat-intro"><div className="sf-icon-tile"><Sparkles size={23} /></div><h2>{site ? "Make it your own." : "What will you create?"}</h2><p>{site ? "Try a different color or light and dark themes." : "Describe your business, or start with an idea below."}</p></div>
+            <div className="sf-chat-intro"><div className="sf-icon-tile"><Sparkles size={23} /></div><h2>{unsavedTemplate ? "Make this design yours." : site ? "Make it your own." : "What will you create?"}</h2><p>{unsavedTemplate ? "Name your project, then save the selected design. You can request supported color or theme changes." : site ? "Try a different color or light and dark themes." : "Describe your business, or start with an idea below."}</p></div>
             {messages.map((message, index) => <div className={`sf-message sf-message-${message.role}`} key={index}><span>{message.role === "user" ? "You" : "Forge Studio"}</span><p>{message.text}</p></div>)}
             {busy && <div className="sf-message sf-message-assistant"><span>Forge Studio</span><p className="sf-working"><LoaderCircle size={15} className="sf-spin" /> Updating your draft…</p></div>}
           </div>
           <form className="sf-composer-form" onSubmit={generate}>
-            <div className="sf-suggestions">{(site ? edits : starters).map(text => <button type="button" key={text} disabled={busy} onClick={() => setPrompt(text)}>{text}</button>)}</div>
-            {!site && <div className="sf-business-field"><label htmlFor="sf-business">Business name <span>(optional)</span></label><input className="sf-input" id="sf-business" value={business} maxLength={80} disabled={busy} onChange={e => setBusiness(e.target.value)} placeholder="e.g. Amanah Bakery" /></div>}
+            <div className="sf-suggestions">{(unsavedTemplate ? ["Save this template as my website.", ...edits] : site ? edits : starters).map(text => <button type="button" key={text} disabled={busy} onClick={() => setPrompt(text)}>{text}</button>)}</div>
+            {(!site || unsavedTemplate) && <div className="sf-business-field"><label htmlFor="sf-business">Business name <span>(optional)</span></label><input className="sf-input" id="sf-business" value={business} maxLength={80} disabled={busy} onChange={e => setBusiness(e.target.value)} placeholder="e.g. Amanah Bakery" /></div>}
             <label className="sf-sr-only" htmlFor="sf-prompt">Describe your website or request a change</label>
             <div className="sf-composer">
               <textarea id="sf-prompt" value={prompt} maxLength={4000} disabled={busy} onChange={e => setPrompt(e.target.value)} placeholder={site ? "Describe a color or theme change..." : "Describe the website you have in mind..."} />
-              <div className="sf-composer-bottom"><span>{prompt.length}/4000</span><button type="submit" className="sf-send" disabled={busy || prompt.trim().length < 8} aria-label={site ? "Apply changes" : "Generate website"}>{busy ? <LoaderCircle size={20} className="sf-spin" /> : <ArrowUp size={21} />}</button></div>
+              <div className="sf-composer-bottom"><span>{prompt.length}/4000</span><button type="submit" className="sf-send" disabled={busy || prompt.trim().length < 8} aria-label={unsavedTemplate ? "Save template" : site ? "Apply changes" : "Generate website"}>{busy ? <LoaderCircle size={20} className="sf-spin" /> : <ArrowUp size={21} />}</button></div>
             </div>
             {error && <p role="alert" className="sf-error">{error}</p>}
-            <p className="sf-demo-note">Free template mode · no AI charges. Changes are saved automatically.</p>
+            <p className="sf-demo-note">{site?.templateId ? "Template mode · sample content. Name and color changes are supported." : "Free template mode · no AI charges. Changes are saved automatically."}</p>
           </form>
         </section>
         <section className="sf-preview-panel" aria-label="Live website preview">

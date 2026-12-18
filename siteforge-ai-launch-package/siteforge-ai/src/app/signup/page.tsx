@@ -1,4 +1,5 @@
 import { AuthScreen } from "@/components/auth-screen";
-export default function Signup() {
-  return <AuthScreen mode="signup" />;
+import { getTemplateId } from "@/lib/templates";
+export default async function Signup({ searchParams }: { searchParams: Promise<{ template?: string }> }) {
+  return <AuthScreen mode="signup" templateId={getTemplateId((await searchParams).template)} />;
 }

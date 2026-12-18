@@ -1,3 +1,5 @@
+export const templateIds = ["nexus", "aether", "form-space", "maison", "the-table", "orbit"] as const;
+export type TemplateId = typeof templateIds[number];
 export type SiteSection = {
   type: "hero" | "features" | "about" | "services" | "gallery" | "testimonials" | "contact" | "footer";
   eyebrow?: string;
@@ -9,6 +11,7 @@ export type SiteSection = {
   buttonHref?: string;
 };
 export type SiteDocument = {
+  templateId?: TemplateId;
   siteName: string;
   businessType: string;
   description: string;

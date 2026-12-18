@@ -2,6 +2,7 @@
 "use client";
 
 import Link from "next/link";
+import { Showcase } from "@/components/showcase";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -118,8 +119,8 @@ export default function Home() {
       <section className="forge-hero">
         <div className="forge-glow" />
 
-        <div className="forge-orb">
-          <Sparkles size={44} strokeWidth={1.4} />
+        <div className="forge-orb" aria-label="SiteForge">
+          <span className="sf-hero-monogram">s<span className="sf-hero-monogram-dot" /></span>
         </div>
 
         <div className="forge-eyebrow">
@@ -185,74 +186,7 @@ export default function Home() {
         </p>
       </section>
 
-      <section id="explore" className="forge-section">
-        <div className="forge-eyebrow">
-          ENDLESS POSSIBILITIES
-        </div>
-
-        <h2>Made for your next big idea.</h2>
-
-        <p className="forge-section-description">
-          Explore different creative directions for your website.
-        </p>
-
-        <div className="forge-showcase">
-
-          <article className="forge-template">
-            <div className="forge-template-preview architecture">
-              <span>FORM & SPACE</span>
-              <div className="architecture-art" />
-              <h3>Spaces that inspire.</h3>
-              <small>ARCHITECTURE & DESIGN</small>
-            </div>
-            <div className="forge-template-info">
-              <div>
-                <strong>Architecture</strong>
-                <p>Minimal. Refined. Timeless.</p>
-              </div>
-              <ArrowRight size={18} />
-            </div>
-          </article>
-
-          <article className="forge-template">
-            <div className="forge-template-preview fashion">
-              <span>MAISON.</span>
-              <div className="fashion-art" />
-              <h3>Beyond ordinary.</h3>
-              <small>THE MODERN COLLECTION</small>
-            </div>
-            <div className="forge-template-info">
-              <div>
-                <strong>Fashion</strong>
-                <p>Editorial and sophisticated.</p>
-              </div>
-              <ArrowRight size={18} />
-            </div>
-          </article>
-
-          <article className="forge-template">
-            <div className="forge-template-preview restaurant">
-              <span>THE TABLE</span>
-              <div className="restaurant-art" />
-              <h3>Made to be savored.</h3>
-              <small>AN EXCEPTIONAL EXPERIENCE</small>
-            </div>
-            <div className="forge-template-info">
-              <div>
-                <strong>Restaurant</strong>
-                <p>Warm, elegant and inviting.</p>
-              </div>
-              <ArrowRight size={18} />
-            </div>
-          </article>
-
-        </div>
-
-        <p className="forge-small-text">
-          Illustrative design concepts.
-          Premium templates are in development.
-        </p>
-      </section>
+      <Showcase />
 
       <section id="how" className="forge-section">
         <div className="forge-eyebrow">

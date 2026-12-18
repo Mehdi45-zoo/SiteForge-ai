@@ -66,6 +66,10 @@ export async function POST(request: Request) {
       existingSite
         ? {
             ...existingSite,
+            ...(existingSite.templateId && !projectId && business?.trim() ? {
+              siteName: business.trim().slice(0, 80),
+              sections: existingSite.sections.map(section => section.type === "footer" ? { ...section, title: business.trim().slice(0, 80) } : section)
+            } : {}),
             theme: {
               ...existingSite.theme,
               primary: color || existingSite.theme.primary,
