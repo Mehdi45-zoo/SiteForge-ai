@@ -12,6 +12,11 @@ export type SiteSection = {
 };
 export type SiteDocument = {
   templateId?: TemplateId;
+  design?: {
+    layout: "split" | "centered" | "editorial";
+    typography: "modern" | "serif";
+    visual: TemplateId | "none";
+  };
   siteName: string;
   businessType: string;
   description: string;

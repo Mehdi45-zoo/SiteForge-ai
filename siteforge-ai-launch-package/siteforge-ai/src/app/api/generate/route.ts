@@ -1,193 +1,66 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { siteSchema } from "@/lib/site-schema";
-import { requireUser } from "@/lib/require-user";
+import { createClient } from "@/lib/supabase/server";
+import { localGenerate } from "@/lib/local-generation";
+import { aiEnabled } from "@/lib/generation-config";
+import { buildProviderRequest, runProvider } from "@/lib/ai-engine";
+import { reserveUsage, finishUsage, linkUsage } from "@/lib/usage-server";
+import type { SiteDocument } from "@/lib/types";
 
-const inputSchema = z.object({
-  prompt: z.string().min(8).max(4000),
-  business: z.string().max(100).optional(),
-  projectId: z.string().uuid().optional().or(z.literal("")),
-  existingSite: siteSchema.nullable().optional()
+export const maxDuration=60;
+const inputSchema=z.object({
+  prompt:z.string().trim().min(8).max(4000),business:z.string().max(100).optional(),
+  projectId:z.string().uuid().optional().or(z.literal("")),existingSite:siteSchema.nullable().optional()
 });
-
-export async function POST(request: Request) {
+export async function POST(request:Request) {
   try {
-    const { supabase, user } = await requireUser();
-    const parsed = inputSchema.safeParse(await request.json());
-
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Please provide a more detailed description." },
-        { status: 400 }
-      );
+    const supabase=await createClient();
+    const {data:{user}}=await supabase.auth.getUser();
+    if(!user)return NextResponse.json({error:"Sign in to create a website."},{status:401});
+    const raw=await request.text();
+    if(new TextEncoder().encode(raw).length>60_000)return NextResponse.json({error:"The request is too large."},{status:413});
+    let body:unknown;
+    try {body=JSON.parse(raw);}catch{return NextResponse.json({error:"Invalid request."},{status:400});}
+    const parsed=inputSchema.safeParse(body);
+    if(!parsed.success)return NextResponse.json({error:"Please provide a detailed description within the supported size limits."},{status:400});
+    const {prompt,business,projectId}=parsed.data;
+    let existingSite=parsed.data.existingSite||null;
+    if(projectId){
+      const {data:owned,error}=await supabase.from("projects").select("id,site_data").eq("id",projectId).eq("user_id",user.id).single();
+      if(error||!owned)return NextResponse.json({error:"Project not found."},{status:404});
+      const stored=siteSchema.safeParse(owned.site_data);
+      if(!stored.success)return NextResponse.json({error:"This saved website could not be read."},{status:409});
+      existingSite=stored.data;
     }
-
-    const { prompt, business, projectId, existingSite } = parsed.data;
-
-    if (projectId) {
-      const { data: owned } = await supabase
-        .from("projects")
-        .select("id")
-        .eq("id", projectId)
-        .eq("user_id", user.id)
-        .single();
-
-      if (!owned) {
-        return NextResponse.json(
-          { error: "Project not found." },
-          { status: 404 }
-        );
-      }
-    }
-
-    const text = prompt.toLowerCase();
-
-    const businessType =
-      text.includes("construction") ? "Construction" :
-      text.includes("restaurant") ? "Restaurant" :
-      text.includes("bakery") ? "Bakery" :
-      text.includes("cleaning") ? "Cleaning" :
-      text.includes("mechanic") ? "Automotive" :
-      text.includes("landscaping") ? "Landscaping" :
-      "Professional Services";
-
-    const name = business?.trim() ||
-      `${businessType} Business`;
-
-    const color =
-      text.includes("orange") ? "#F97316" :
-      text.includes("green") ? "#16A34A" :
-      text.includes("red") ? "#DC2626" :
-      text.includes("purple") ? "#9333EA" :
-      text.includes("blue") ? "#2563EB" :
-      null;
-
-    const site = siteSchema.parse(
-      existingSite
-        ? {
-            ...existingSite,
-            ...(existingSite.templateId && !projectId && business?.trim() ? {
-              siteName: business.trim().slice(0, 80),
-              sections: existingSite.sections.map(section => section.type === "footer" ? { ...section, title: business.trim().slice(0, 80) } : section)
-            } : {}),
-            theme: {
-              ...existingSite.theme,
-              primary: color || existingSite.theme.primary,
-              background: text.includes("dark")
-                ? "#111827"
-                : text.includes("light")
-                ? "#FFFFFF"
-                : existingSite.theme.background,
-              text: text.includes("dark")
-                ? "#FFFFFF"
-                : text.includes("light")
-                ? "#111827"
-                : existingSite.theme.text
-            }
-          }
-        : {
-            siteName: name,
-            businessType,
-            description: `Discover ${name} and our services.`,
-            theme: {
-              primary: color || "#2563EB",
-              background: text.includes("dark")
-                ? "#111827" : "#FFFFFF",
-              text: text.includes("dark")
-                ? "#FFFFFF" : "#111827",
-              accent: "#F59E0B"
-            },
-            sections: [
-              {
-                type: "hero",
-                eyebrow: businessType,
-                title: `Welcome to ${name}`,
-                subtitle: "Discover our services.",
-                buttonText: "Contact Us",
-                buttonHref: "#contact"
-              },
-              {
-                type: "services",
-                title: "Our Services",
-                items: [
-                  {
-                    title: "Service One",
-                    description: "Add your service details."
-                  },
-                  {
-                    title: "Service Two",
-                    description: "Describe your second service."
-                  },
-                  {
-                    title: "Service Three",
-                    description: "Add another service."
-                  }
-                ]
-              },
-              {
-                type: "about",
-                title: "About Us",
-                body: "Introduce your business, experience and values."
-              },
-              {
-                type: "contact",
-                title: "Contact Us",
-                body: "Add your contact information."
-              },
-              {
-                type: "footer",
-                title: name,
-                body: "All rights reserved."
-              }
-            ]
-          }
-    );
-
-    const projectName = site.siteName.slice(0, 80);
-
-    let saved;
-
-    if (projectId) {
-      const result = await supabase
-        .from("projects")
-        .update({
-          name: projectName,
-          site_data: site,
-          updated_at: new Date().toISOString()
-        })
-        .eq("id", projectId)
-        .eq("user_id", user.id)
-        .select("id")
-        .single();
-
-      if (result.error) throw result.error;
-      saved = result.data;
-    } else {
-      const result = await supabase
-        .from("projects")
-        .insert({
-          user_id: user.id,
-          name: projectName,
-          site_data: site
-        })
-        .select("id")
-        .single();
-
-      if (result.error) throw result.error;
-      saved = result.data;
-    }
-
-    return NextResponse.json({
-      site,
-      projectId: saved.id
-    });
-
-  } catch (error) {
-    console.error("generation_error", error);
-
-    return NextResponse.json(
-      { error: "Website generation failed." },
-      { status: 500 }
-    );
+    let usageId:string|null=null;
+    let site:SiteDocument;
+    const useAi=aiEnabled() && !(existingSite?.templateId && !projectId && prompt==="Save this template as my website.");
+    if(useAi){
+      let providerBody:string;
+      try {providerBody=buildProviderRequest({prompt,business,existingSite});}
+      catch{return NextResponse.json({error:"The draft is too large for AI generation."},{status:413});}
+      try {usageId=await reserveUsage(user.id,projectId||undefined,existingSite?"edit":"create");}
+      catch{return NextResponse.json({error:"Usage tracking is unavailable. No AI request was made."},{status:503});}
+      if(!usageId)return NextResponse.json({error:"The beta generation allowance has been reached."},{status:429});
+      const result=await runProvider(providerBody,process.env.OPENAI_API_KEY!);
+      // Even invalid, refused or failed responses may incur provider costs.
+      // Record the available usage before attempting to save a website.
+      try {await finishUsage(usageId,result);}
+      catch{return NextResponse.json({error:"Usage could not be recorded. Your existing project is unchanged."},{status:503});}
+      if(!result.site)return NextResponse.json({error:result.error||"Generation failed."},{status:502});
+      site=result.site;
+      if(existingSite?.templateId && !site.design)site.templateId=existingSite.templateId;
+    }else{site=localGenerate({prompt,business,projectId,existingSite});}
+    const projectName=site.siteName.slice(0,80);
+    const result=projectId?
+      await supabase.from("projects").update({name:projectName,site_data:site,updated_at:new Date().toISOString()}).eq("id",projectId).eq("user_id",user.id).select("id").single():
+      await supabase.from("projects").insert({user_id:user.id,name:projectName,site_data:site}).select("id").single();
+    if(result.error||!result.data)throw new Error("Could not save draft.");
+    if(usageId)await linkUsage(usageId,result.data.id);
+    return NextResponse.json({site,projectId:result.data.id,engine:useAi?"ai":"template"});
+  }catch(err){
+    console.error("SiteForge generation error",err instanceof Error ? err.name:"Unknown");
+    return NextResponse.json({error:"Website generation or saving failed. Please try again."},{status:500});
   }
 }

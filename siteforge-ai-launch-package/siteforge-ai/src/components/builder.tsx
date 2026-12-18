@@ -15,9 +15,9 @@ const starters = [
   "Create a construction company website with orange accents.",
   "Create an elegant restaurant website with a dark theme."
 ];
-const edits = ["Change the primary color to blue.", "Use a dark background.", "Use a light background."];
+const edits = ["Change the primary color to blue.", "Use a dark background.", "Use a light background.", "Use an editorial layout."];
 
-export function Builder({ userEmail, initialProject, initialSite }: { userEmail: string; initialProject?: Project; initialSite?: SiteDocument }) {
+export function Builder({ userEmail, initialProject, initialSite, aiMode = false }: { userEmail: string; initialProject?: Project; initialSite?: SiteDocument; aiMode?: boolean }) {
   const [prompt, setPrompt] = useState(initialSite ? "Save this template as my website." : "");
   const [business, setBusiness] = useState(initialProject?.site_data?.siteName || initialSite?.siteName || "");
   const [site, setSite] = useState<SiteDocument | null>(initialProject?.site_data || initialSite || null);
@@ -53,7 +53,7 @@ export function Builder({ userEmail, initialProject, initialSite }: { userEmail:
       setPrompt("");
       setMessages(old => [...old, {
         role: "assistant",
-        text: site ? "Your template request was processed and the draft has been saved. Review the preview to see the changes." : "Your website draft is ready and saved. You can request supported color or theme changes below."
+        text: data.engine === "ai" ? "Your AI-generated draft has been validated and saved. Review the information and preview before sharing." : site ? "Your template changes have been saved. Review the preview." : "Your website draft is ready and saved. In template mode, you can change colors, themes and layout."
       }]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Generation failed. Please try again.");
@@ -69,14 +69,14 @@ export function Builder({ userEmail, initialProject, initialSite }: { userEmail:
         <div className="sf-studio-actions">
           <Link href="/builder" className="sf-button sf-secondary sf-new-project"><Plus size={15} /> New</Link>
           {projectId && <Link href={`/preview/${projectId}`} target="_blank" rel="noreferrer" className="sf-button sf-secondary"><ExternalLink size={15} /> Open preview</Link>}
-          <span className="sf-avatar" title={userEmail}>{(userEmail || "S")[0].toUpperCase()}</span>
+          <Link className="sf-button sf-secondary sf-usage-link" href="/usage">Usage</Link><span className="sf-avatar" title={userEmail}>{(userEmail || "S")[0].toUpperCase()}</span>
         </div>
       </header>
       <div className="sf-studio-layout">
         <section className="sf-chat" aria-label="Design assistant">
-          <div className="sf-chat-header"><span className="sf-chat-symbol"><Sparkles size={19} /></span><div><h1>Forge Studio</h1><p>Template assistant</p></div><span className="sf-mode">Demo</span></div>
+          <div className="sf-chat-header"><span className="sf-chat-symbol"><Sparkles size={19} /></span><div><h1>Forge Studio</h1><p>{aiMode ? "AI design assistant" : "Template assistant"}</p></div><span className="sf-mode">{aiMode ? "Metered beta" : "Template"}</span></div>
           <div ref={log} className="sf-chat-log" role="log" aria-live="polite">
-            <div className="sf-chat-intro"><div className="sf-icon-tile"><Sparkles size={23} /></div><h2>{unsavedTemplate ? "Make this design yours." : site ? "Make it your own." : "What will you create?"}</h2><p>{unsavedTemplate ? "Name your project, then save the selected design. You can request supported color or theme changes." : site ? "Try a different color or light and dark themes." : "Describe your business, or start with an idea below."}</p></div>
+            <div className="sf-chat-intro"><div className="sf-icon-tile"><Sparkles size={23} /></div><h2>{unsavedTemplate ? "Make this design yours." : site ? "Make it your own." : "What will you create?"}</h2><p>{unsavedTemplate ? "Name your project, then save the selected design. You can request supported color or theme changes." : site ? (aiMode ? "Describe the changes you want to make to your site." : "Try a different color, layout, or light and dark themes.") : "Describe your business, or start with an idea below."}</p></div>
             {messages.map((message, index) => <div className={`sf-message sf-message-${message.role}`} key={index}><span>{message.role === "user" ? "You" : "Forge Studio"}</span><p>{message.text}</p></div>)}
             {busy && <div className="sf-message sf-message-assistant"><span>Forge Studio</span><p className="sf-working"><LoaderCircle size={15} className="sf-spin" /> Updating your draft…</p></div>}
           </div>
@@ -85,11 +85,11 @@ export function Builder({ userEmail, initialProject, initialSite }: { userEmail:
             {(!site || unsavedTemplate) && <div className="sf-business-field"><label htmlFor="sf-business">Business name <span>(optional)</span></label><input className="sf-input" id="sf-business" value={business} maxLength={80} disabled={busy} onChange={e => setBusiness(e.target.value)} placeholder="e.g. Amanah Bakery" /></div>}
             <label className="sf-sr-only" htmlFor="sf-prompt">Describe your website or request a change</label>
             <div className="sf-composer">
-              <textarea id="sf-prompt" value={prompt} maxLength={4000} disabled={busy} onChange={e => setPrompt(e.target.value)} placeholder={site ? "Describe a color or theme change..." : "Describe the website you have in mind..."} />
+              <textarea id="sf-prompt" value={prompt} maxLength={4000} disabled={busy} onChange={e => setPrompt(e.target.value)} placeholder={site ? (aiMode ? "Describe the changes you want..." : "Describe a color, theme or layout change...") : "Describe the website you have in mind..."} />
               <div className="sf-composer-bottom"><span>{prompt.length}/4000</span><button type="submit" className="sf-send" disabled={busy || prompt.trim().length < 8} aria-label={unsavedTemplate ? "Save template" : site ? "Apply changes" : "Generate website"}>{busy ? <LoaderCircle size={20} className="sf-spin" /> : <ArrowUp size={21} />}</button></div>
             </div>
             {error && <p role="alert" className="sf-error">{error}</p>}
-            <p className="sf-demo-note">{site?.templateId ? "Template mode · sample content. Name and color changes are supported." : "Free template mode · no AI charges. Changes are saved automatically."}</p>
+            <p className="sf-demo-note">{aiMode ? "Metered beta · request limits apply. Review generated content." : "Template mode · no AI charges. Sample content, color and layout controls."}</p>
           </form>
         </section>
         <section className="sf-preview-panel" aria-label="Live website preview">

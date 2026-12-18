@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { ArrowUpRight, FolderOpen, Globe, Home, LayoutTemplate, LogOut, Plus, Sparkles } from "lucide-react";
+import { ArrowUpRight, FolderOpen, Globe, Home, LayoutTemplate, BarChart3, LogOut, Plus, Sparkles } from "lucide-react";
 import { requireUser } from "@/lib/require-user";
 import { siteSchema } from "@/lib/site-schema";
 import { Wordmark } from "@/components/wordmark";
+import { aiEnabled } from "@/lib/generation-config";
 
 export default async function Dashboard() {
   const { supabase, user } = await requireUser();
@@ -19,12 +20,13 @@ export default async function Dashboard() {
           <a href="#projects" className="sf-side-link"><FolderOpen size={18} /> My projects</a>
           <Link href="/builder" className="sf-side-link"><Plus size={18} /> New website</Link>
           <Link href="/#explore" className="sf-side-link"><LayoutTemplate size={18} /> Design inspiration</Link>
+          <Link href="/usage" className="sf-side-link"><BarChart3 size={18} /> Usage</Link>
         </nav>
         <div className="sf-side-bottom">
           <div className="sf-plan-box">
             <span className="sf-plan-icon"><Sparkles size={17} /></span>
             <strong>Free workspace</strong>
-            <p>Template demo · no AI credits used</p>
+            <p>{aiEnabled() ? "Metered generation beta" : "Template mode · no AI charges"}</p>
           </div>
           <div className="sf-account">
             <div className="sf-avatar">{(user.email || "S")[0].toUpperCase()}</div>
@@ -39,7 +41,7 @@ export default async function Dashboard() {
           <Link href="/builder" className="sf-button sf-primary"><Plus size={18} /> Create website</Link>
         </header>
         <section className="sf-dash-banner">
-          <div><Sparkles size={24} className="sf-accent" /><h2>Your next idea starts here.</h2><p>Describe a website and start with a template you can refine.</p><Link href="/builder" className="sf-button sf-secondary">Open Forge Studio <ArrowUpRight size={16} /></Link></div>
+          <div><Sparkles size={24} className="sf-accent" /><h2>Your next idea starts here.</h2><p>{aiEnabled() ? "Describe your website and refine your generated draft." : "Describe a website and start with a template you can refine."}</p><Link href="/builder" className="sf-button sf-secondary">Open Forge Studio <ArrowUpRight size={16} /></Link></div>
           <div className="sf-banner-decoration" aria-hidden="true"><div /><div /><div /></div>
         </section>
         <section id="projects" className="sf-project-section">
