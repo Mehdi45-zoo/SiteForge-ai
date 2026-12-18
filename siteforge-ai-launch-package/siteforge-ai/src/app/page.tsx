@@ -7,7 +7,6 @@ import {
   ArrowRight,
   ArrowUp,
   Sparkles,
-  Layers3,
   Globe,
   LayoutTemplate,
   Monitor,
@@ -77,7 +76,6 @@ export default function Home() {
     <main className="forge-home">
       <nav className="forge-nav">
         <Link href="/" className="forge-logo">
-          <Layers3 size={27} />
           siteforge<span>.</span>
         </Link>
 
@@ -365,7 +363,6 @@ export default function Home() {
 
       <footer className="forge-footer">
         <Link href="/" className="forge-logo">
-          <Layers3 size={22} />
           siteforge<span>.</span>
         </Link>
 
@@ -408,20 +405,20 @@ export default function Home() {
         }
 
         .forge-logo {
-          display: inline-flex;
-          align-items: center;
-          gap: 9px;
-          font-size: 25px;
-          font-weight: 800;
-          letter-spacing: -1.5px;
-          color: #fafafa;
-        }
+.forge-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  font-family: "Manrope", sans-serif;
+  font-size: 29px;
+  font-weight: 800;
+  letter-spacing: -1.8px;
+  color: #fafafa;
+}
 
-        .forge-logo svg,
-        .forge-logo span {
-          color: #a78bfa;
-        }
-
+.forge-logo span {
+  color: #a78bfa;
+}
         .forge-nav-links,
         .forge-nav-actions {
           display: flex;
