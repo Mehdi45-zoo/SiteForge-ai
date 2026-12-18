@@ -1,40 +1,103 @@
 "use client";
+
 import Link from "next/link";
-import { useState } from "react";
-import { ArrowLeft, Send, Sparkles, Eye, LoaderCircle } from "lucide-react";
+import { useState, useRef, useEffect, type FormEvent } from "react";
+import { ArrowLeft, ArrowUp, ExternalLink, Globe, LoaderCircle, Monitor, Smartphone, Sparkles, CheckCircle2, Plus } from "lucide-react";
 import { SiteRenderer } from "@/components/site-renderer";
+import { Wordmark } from "@/components/wordmark";
 import type { SiteDocument } from "@/lib/types";
 
-type Project={id:string;name:string;site_data:SiteDocument|null};
-export function Builder({userEmail,initialProject}:{userEmail:string;initialProject?:Project}) {
-  const [prompt,setPrompt]=useState(""); const [business,setBusiness]=useState(""); const [site,setSite]=useState<SiteDocument|null>(initialProject?.site_data??null);
-  const [projectId,setProjectId]=useState(initialProject?.id??""); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
-  async function generate(e:React.FormEvent){e.preventDefault();if(!prompt.trim())return;setBusy(true);setError("");try{
-    const res=await fetch("/api/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt,business,projectId,existingSite:site})});
-    const data=await res.json();if(!res.ok)throw new Error(data.error||"Could not generate website.");
-    setSite(data.site);setProjectId(data.projectId);setPrompt("");
-  }catch(err){setError(err instanceof Error?err.message:"Something went wrong.");}finally{setBusy(false);}}
-  return <main className="shell" style={{paddingTop:22,paddingBottom:35}}>
-    <header style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20}}><Link href="/dashboard" style={{display:"flex",gap:8,alignItems:"center",fontSize:13,fontWeight:700}}><ArrowLeft size={16}/> Dashboard</Link><b>siteforge.</b><span className="muted" style={{fontSize:12}}>{userEmail}</span></header>
-    <div style={{display:"grid",gridTemplateColumns:"minmax(300px,390px) 1fr",gap:18,minHeight:"78vh"}}>
-      <section className="card" style={{padding:22,display:"flex",flexDirection:"column"}}>
-        <div style={{display:"flex",alignItems:"center",gap:9,color:"#176b4a"}}><Sparkles size={18}/><b>AI website studio</b></div>
-        <h1 style={{fontSize:27,marginBottom:4}}>{site?"Refine your website":"What are we building?"}</h1>
-        <p className="muted" style={{fontSize:13,lineHeight:1.6}}>Describe your business and the website you want. Be as specific as you like.</p>
-        <label style={{fontSize:12,fontWeight:700,marginTop:22,marginBottom:7}}>BUSINESS NAME (OPTIONAL)</label><input className="field" value={business} onChange={e=>setBusiness(e.target.value)} placeholder="e.g. Atelier Bakery"/>
-        <form onSubmit={generate} style={{marginTop:16,display:"flex",flexDirection:"column",flex:1}}>
-          <label style={{fontSize:12,fontWeight:700,marginBottom:7}}>{site?"WHAT SHOULD CHANGE?":"DESCRIBE YOUR WEBSITE"}</label>
-          <textarea className="field" value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={site?"Make the design more elegant, add a testimonials section…":"Create a modern website for my Montreal bakery. Include a homepage, our story, menu, opening hours and contact details…"} style={{resize:"vertical",minHeight:190,lineHeight:1.6}}/>
-          {error&&<p style={{color:"crimson",fontSize:12}}>{error}</p>}
-          <button className="btn btn-primary" disabled={busy||!prompt.trim()} style={{marginTop:14}}>{busy?<><LoaderCircle size={16} className="animate-spin"/> Creating…</>:<><Send size={16}/>{site?"Apply changes":"Generate website"}</>}</button>
-        </form>
-        <p className="muted" style={{fontSize:11,lineHeight:1.5,marginTop:16}}>AI output can contain mistakes. Review business details, claims, links and contact information before publishing.</p>
-      </section>
-      <section className="card" style={{overflow:"hidden",display:"flex",flexDirection:"column",background:"white"}}>
-        <div style={{padding:"13px 17px",borderBottom:"1px solid #e5ebe7",display:"flex",justifyContent:"space-between",alignItems:"center"}}><span style={{fontWeight:700,fontSize:13,display:"flex",gap:8,alignItems:"center"}}><Eye size={15}/> Live preview</span><span className="muted" style={{fontSize:11}}>{site?"Draft preview":"Waiting for your description"}</span></div>
-        <div style={{flex:1,overflow:"auto",background:"#f7f9f7",padding:14}}>{site?<SiteRenderer site={site}/>:<div style={{height:"100%",minHeight:480,display:"grid",placeItems:"center",textAlign:"center",padding:35}}><div><div style={{width:54,height:54,margin:"0 auto",background:"#e7f2ec",color:"#176b4a",borderRadius:16,display:"grid",placeItems:"center"}}><Sparkles/></div><h2 style={{fontSize:22}}>Your website will appear here</h2><p className="muted" style={{fontSize:13}}>Start with a description on the left. Your AI-generated draft will appear in this preview.</p></div></div>}</div>
-        {site&&<div style={{padding:12,borderTop:"1px solid #e5ebe7",display:"flex",justifyContent:"space-between",alignItems:"center"}}><span className="muted" style={{fontSize:11}}>Saved to your projects</span><button className="btn btn-light" onClick={()=>window.open(`/preview/${projectId}`,"_blank")}>Open preview</button></div>}
-      </section>
-    </div>
-  </main>;
+type Project = { id: string; name: string; site_data: SiteDocument | null };
+type Message = { role: "user" | "assistant"; text: string };
+
+const starters = [
+  "Create a modern bakery website with a warm, light design.",
+  "Create a construction company website with orange accents.",
+  "Create an elegant restaurant website with a dark theme."
+];
+const edits = ["Change the primary color to blue.", "Use a dark background.", "Use a light background."];
+
+export function Builder({ userEmail, initialProject }: { userEmail: string; initialProject?: Project }) {
+  const [prompt, setPrompt] = useState("");
+  const [business, setBusiness] = useState(initialProject?.site_data?.siteName || "");
+  const [site, setSite] = useState<SiteDocument | null>(initialProject?.site_data || null);
+  const [projectId, setProjectId] = useState(initialProject?.id || "");
+  const [mobile, setMobile] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const log = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [messages, busy]);
+
+  async function generate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const request = prompt.trim();
+    if (busy || request.length < 8) return;
+    setBusy(true);
+    setError("");
+    setMessages(old => [...old, { role: "user", text: request }]);
+    try {
+      const response = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: request, business, projectId, existingSite: site })
+      });
+      const data = await response.json();
+      if (!response.ok || !data.site || !data.projectId) throw new Error(data.error || "Could not save this website.");
+      setSite(data.site);
+      setProjectId(data.projectId);
+      setPrompt("");
+      setMessages(old => [...old, {
+        role: "assistant",
+        text: site ? "Your template request was processed and the draft has been saved. Review the preview to see the changes." : "Your website draft is ready and saved. You can request supported color or theme changes below."
+      }]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Generation failed. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="sf-app sf-studio">
+      <header className="sf-studio-header">
+        <div className="sf-studio-left"><Link href="/dashboard" className="sf-icon-button" title="Back to dashboard" aria-label="Back to dashboard"><ArrowLeft size={19} /></Link><Wordmark /><span className="sf-studio-divider" /><div className="sf-studio-project"><strong>{site?.siteName || "Untitled website"}</strong><small>{projectId ? "Draft saved" : "New project"}</small></div></div>
+        <div className="sf-studio-actions">
+          <Link href="/builder" className="sf-button sf-secondary sf-new-project"><Plus size={15} /> New</Link>
+          {projectId && <Link href={`/preview/${projectId}`} target="_blank" rel="noreferrer" className="sf-button sf-secondary"><ExternalLink size={15} /> Open preview</Link>}
+          <span className="sf-avatar" title={userEmail}>{(userEmail || "S")[0].toUpperCase()}</span>
+        </div>
+      </header>
+      <div className="sf-studio-layout">
+        <section className="sf-chat" aria-label="Design assistant">
+          <div className="sf-chat-header"><span className="sf-chat-symbol"><Sparkles size={19} /></span><div><h1>Forge Studio</h1><p>Template assistant</p></div><span className="sf-mode">Demo</span></div>
+          <div ref={log} className="sf-chat-log" role="log" aria-live="polite">
+            <div className="sf-chat-intro"><div className="sf-icon-tile"><Sparkles size={23} /></div><h2>{site ? "Make it your own." : "What will you create?"}</h2><p>{site ? "Try a different color or light and dark themes." : "Describe your business, or start with an idea below."}</p></div>
+            {messages.map((message, index) => <div className={`sf-message sf-message-${message.role}`} key={index}><span>{message.role === "user" ? "You" : "Forge Studio"}</span><p>{message.text}</p></div>)}
+            {busy && <div className="sf-message sf-message-assistant"><span>Forge Studio</span><p className="sf-working"><LoaderCircle size={15} className="sf-spin" /> Updating your draft…</p></div>}
+          </div>
+          <form className="sf-composer-form" onSubmit={generate}>
+            <div className="sf-suggestions">{(site ? edits : starters).map(text => <button type="button" key={text} disabled={busy} onClick={() => setPrompt(text)}>{text}</button>)}</div>
+            {!site && <div className="sf-business-field"><label htmlFor="sf-business">Business name <span>(optional)</span></label><input className="sf-input" id="sf-business" value={business} maxLength={80} disabled={busy} onChange={e => setBusiness(e.target.value)} placeholder="e.g. Amanah Bakery" /></div>}
+            <label className="sf-sr-only" htmlFor="sf-prompt">Describe your website or request a change</label>
+            <div className="sf-composer">
+              <textarea id="sf-prompt" value={prompt} maxLength={4000} disabled={busy} onChange={e => setPrompt(e.target.value)} placeholder={site ? "Describe a color or theme change..." : "Describe the website you have in mind..."} />
+              <div className="sf-composer-bottom"><span>{prompt.length}/4000</span><button type="submit" className="sf-send" disabled={busy || prompt.trim().length < 8} aria-label={site ? "Apply changes" : "Generate website"}>{busy ? <LoaderCircle size={20} className="sf-spin" /> : <ArrowUp size={21} />}</button></div>
+            </div>
+            {error && <p role="alert" className="sf-error">{error}</p>}
+            <p className="sf-demo-note">Free template mode · no AI charges. Changes are saved automatically.</p>
+          </form>
+        </section>
+        <section className="sf-preview-panel" aria-label="Live website preview">
+          <div className="sf-preview-toolbar"><div className="sf-preview-name"><Globe size={16} /><strong>Live preview</strong></div><div className="sf-device-switch" aria-label="Preview screen size"><button type="button" aria-label="Desktop preview" aria-pressed={!mobile} onClick={() => setMobile(false)}><Monitor size={17} /></button><button type="button" aria-label="Mobile preview" aria-pressed={mobile} onClick={() => setMobile(true)}><Smartphone size={17} /></button></div><span className="sf-save-status">{projectId ? <><CheckCircle2 size={15} /> Saved</> : "Draft preview"}</span></div>
+          <div className="sf-preview-canvas">
+            {site ? <div className={`sf-site-frame ${mobile ? "mobile" : ""}`}><SiteRenderer site={site} /></div> : <div className="sf-preview-empty"><div className="sf-preview-illustration" aria-hidden="true"><div className="sf-preview-sketch"><div /><div /><div /></div><Sparkles size={26} /></div><h2>Your vision starts here.</h2><p>Your website will appear in this preview when you create your first draft.</p></div>}
+          </div>
+        </section>
+      </div>
+    </main>
+  );
 }

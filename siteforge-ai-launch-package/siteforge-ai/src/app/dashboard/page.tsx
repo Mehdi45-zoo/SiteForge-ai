@@ -1,12 +1,69 @@
 import Link from "next/link";
-import { Plus, Globe, Sparkles, LogOut } from "lucide-react";
+import { ArrowUpRight, FolderOpen, Globe, Home, LayoutTemplate, LogOut, Plus, Sparkles } from "lucide-react";
 import { requireUser } from "@/lib/require-user";
+import { siteSchema } from "@/lib/site-schema";
+import { Wordmark } from "@/components/wordmark";
+
 export default async function Dashboard() {
-  const {supabase,user}=await requireUser();
-  const {data:projects}=await supabase.from("projects").select("id,name,created_at,updated_at").order("updated_at",{ascending:false});
-  return <main className="shell" style={{paddingTop:35,paddingBottom:80}}>
-    <header style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:55}}><Link href="/" style={{fontWeight:800,fontSize:22}}>siteforge.</Link><div style={{display:"flex",alignItems:"center",gap:15}}><span className="muted" style={{fontSize:13}}>{user.email}</span><form action="/auth/signout" method="post"><button className="btn btn-light"><LogOut size={15}/> Log out</button></form></div></header>
-    <div style={{display:"flex",justifyContent:"space-between",alignItems:"end",gap:20,flexWrap:"wrap"}}><div><p style={{color:"#176b4a",fontSize:12,fontWeight:800,letterSpacing:2}}>YOUR WORKSPACE</p><h1 style={{fontSize:42,margin:"8px 0"}}>Good to see you.</h1><p className="muted">Your websites, all in one place.</p></div><Link href="/builder" className="btn btn-primary"><Plus size={17}/> Create a website</Link></div>
-    <section style={{marginTop:38}}><h2 style={{fontSize:20}}>Your projects</h2>{!projects?.length?<div className="card" style={{padding:45,textAlign:"center",marginTop:16}}><div style={{width:54,height:54,margin:"0 auto",background:"#e7f2ec",color:"#176b4a",borderRadius:16,display:"grid",placeItems:"center"}}><Globe/></div><h3 style={{fontSize:22}}>Your first website starts here.</h3><p className="muted">Tell the AI about your business and we will create a first draft.</p><Link href="/builder" className="btn btn-primary" style={{marginTop:14}}>Build my first site <Sparkles size={16}/></Link></div>:<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(250px,1fr))",gap:15,marginTop:18}}>{projects.map(p=><Link key={p.id} href={`/builder/${p.id}`} className="card" style={{padding:20}}><Globe color="#176b4a"/><h3>{p.name}</h3><p className="muted" style={{fontSize:12}}>Updated {new Date(p.updated_at).toLocaleDateString()}</p></Link>)}</div>}</section>
-  </main>;
+  const { supabase, user } = await requireUser();
+  const { data: projects, error } = await supabase.from("projects")
+    .select("id,name,created_at,updated_at,site_data")
+    .eq("user_id", user.id).order("updated_at", { ascending: false });
+
+  return (
+    <main className="sf-app sf-dashboard">
+      <aside className="sf-sidebar">
+        <Wordmark />
+        <nav aria-label="Workspace navigation" className="sf-side-navigation">
+          <Link href="/dashboard" className="sf-side-link active" aria-current="page"><Home size={18} /> Overview</Link>
+          <a href="#projects" className="sf-side-link"><FolderOpen size={18} /> My projects</a>
+          <Link href="/builder" className="sf-side-link"><Plus size={18} /> New website</Link>
+          <Link href="/#explore" className="sf-side-link"><LayoutTemplate size={18} /> Design inspiration</Link>
+        </nav>
+        <div className="sf-side-bottom">
+          <div className="sf-plan-box">
+            <span className="sf-plan-icon"><Sparkles size={17} /></span>
+            <strong>Free workspace</strong>
+            <p>Template demo · no AI credits used</p>
+          </div>
+          <div className="sf-account">
+            <div className="sf-avatar">{(user.email || "S")[0].toUpperCase()}</div>
+            <div><strong>Your account</strong><span title={user.email}>{user.email}</span></div>
+          </div>
+          <form action="/auth/signout" method="post"><button type="submit" className="sf-side-link sf-logout"><LogOut size={17} /> Sign out</button></form>
+        </div>
+      </aside>
+      <div className="sf-dashboard-content">
+        <header className="sf-dash-header">
+          <div><p className="sf-muted">Workspace</p><h1>Your projects.</h1><p className="sf-muted">Create, refine and manage your websites.</p></div>
+          <Link href="/builder" className="sf-button sf-primary"><Plus size={18} /> Create website</Link>
+        </header>
+        <section className="sf-dash-banner">
+          <div><Sparkles size={24} className="sf-accent" /><h2>Your next idea starts here.</h2><p>Describe a website and start with a template you can refine.</p><Link href="/builder" className="sf-button sf-secondary">Open Forge Studio <ArrowUpRight size={16} /></Link></div>
+          <div className="sf-banner-decoration" aria-hidden="true"><div /><div /><div /></div>
+        </section>
+        <section id="projects" className="sf-project-section">
+          <div className="sf-section-head"><h2>Saved websites</h2>{!error && <span className="sf-muted">{projects?.length || 0} projects</span>}</div>
+          {error ? <p className="sf-error" role="alert">Unable to load your projects. Refresh the page to retry.</p> : (
+          <div className="sf-project-grid">
+            <Link href="/builder" className="sf-project-add"><span className="sf-icon-tile"><Plus size={24} /></span><strong>New website</strong><span>Start with a description</span></Link>
+            {projects?.map(project => {
+              const parsed = siteSchema.safeParse(project.site_data);
+              const site = parsed.success ? parsed.data : null;
+              const hero = site?.sections.find(s => s.type === "hero");
+              return (
+                <Link key={project.id} href={`/builder/${project.id}`} className="sf-project-card">
+                  <div className="sf-project-image" style={{background: site?.theme.background || "#24222b", color: site?.theme.text || "#e4e4e7"}}>
+                    <div className="sf-mini-nav"><strong>{site?.siteName || project.name}</strong><Globe size={13} /></div>
+                    <div className="sf-mini-hero"><small style={{color: site?.theme.primary || "#a78bfa"}}>{site?.businessType || "Website draft"}</small><h3>{hero?.title || project.name}</h3>{hero?.subtitle && <p>{hero.subtitle}</p>}<span style={{background: site?.theme.primary || "#7c3aed"}} /></div>
+                  </div>
+                  <div className="sf-project-info"><div><h3>{project.name}</h3><p>Draft · {new Date(project.updated_at).toLocaleDateString("en-CA")}</p></div><ArrowUpRight size={18} /></div>
+                </Link>
+              );
+            })}
+          </div>)}
+        </section>
+      </div>
+    </main>
+  );
 }
