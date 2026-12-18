@@ -12,6 +12,16 @@ export type SiteSection = {
 };
 export type SiteDocument = {
   templateId?: TemplateId;
+  language?: "en" | "fr";
+  contactForm?: boolean;
+  translation?: {
+    language: "en" | "fr";
+    enabled: boolean;
+    siteName: string;
+    businessType: string;
+    description: string;
+    sections: SiteSection[];
+  };
   design?: {
     layout: "split" | "centered" | "editorial";
     typography: "modern" | "serif";

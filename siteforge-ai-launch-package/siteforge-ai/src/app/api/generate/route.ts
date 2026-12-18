@@ -50,6 +50,11 @@ export async function POST(request:Request) {
       catch{return NextResponse.json({error:"Usage could not be recorded. Your existing project is unchanged."},{status:503});}
       if(!result.site)return NextResponse.json({error:result.error||"Generation failed."},{status:502});
       site=result.site;
+      // A primary-language AI edit must not silently delete the user's
+      // translated draft or contact form preferences.
+      if(existingSite?.translation)site.translation=existingSite.translation;
+      if(existingSite?.language)site.language=existingSite.language;
+      if(existingSite?.contactForm!==undefined)site.contactForm=existingSite.contactForm;
       if(existingSite?.templateId && !site.design)site.templateId=existingSite.templateId;
     }else{site=localGenerate({prompt,business,projectId,existingSite});}
     const projectName=site.siteName.slice(0,80);

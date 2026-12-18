@@ -1,5 +1,5 @@
 import { AuthScreen } from "@/components/auth-screen";
-import { getTemplateId } from "@/lib/templates";
-export default async function Login({ searchParams }: { searchParams: Promise<{ template?: string }> }) {
-  return <AuthScreen mode="login" templateId={getTemplateId((await searchParams).template)} />;
+import { authIntent, type AuthParams } from "@/lib/auth-intent";
+export default async function Login({ searchParams }: { searchParams: Promise<AuthParams> }) {
+  return <AuthScreen mode="login" intent={authIntent(await searchParams)} />;
 }

@@ -1,9 +1,13 @@
+"use client";
+import { useState } from "react";
+import { languageSite } from "@/lib/languages";
+import { PublicInquiry } from "./public-inquiry";
 import Link from "next/link";
 import { TemplateSite } from "./template-site";
 import { getTemplate } from "@/lib/templates";
 import type { SiteDocument } from "@/lib/types";
 
-export function SiteRenderer({ site }: { site: SiteDocument }) {
+function RenderContent({ site }: { site: SiteDocument }) {
   if (site.design || getTemplate(site.templateId)) return <TemplateSite site={site} />;
   const t = site.theme;
   const isEditorial = /bakery|restaurant/i.test(site.businessType);
@@ -25,4 +29,14 @@ export function SiteRenderer({ site }: { site: SiteDocument }) {
       <div className="sf-rendered-brand"><Link href="/" target="_blank" rel="noreferrer">Made with <strong>siteforge<span>.</span></strong></Link></div>
     </div>
   );
+}
+
+export function SiteRenderer({site,publicSlug}:{site:SiteDocument;publicSlug?:string}) {
+ const [alternate,setAlternate]=useState(false);
+ const active=languageSite(site,alternate&&Boolean(site.translation?.enabled));
+ return <div className="sf-rendered-site-shell" lang={active.language||"en"}>
+  {site.translation?.enabled&&<div className="sf-site-language" style={{background:site.theme.background,color:site.theme.text}} aria-label="Website language"><button type="button" aria-pressed={!alternate} onClick={()=>setAlternate(false)}>{site.language==="fr"?"FR":"EN"}</button><button type="button" aria-pressed={alternate} onClick={()=>setAlternate(true)}>{site.translation.language==="fr"?"FR":"EN"}</button></div>}
+  <RenderContent site={active}/>
+  {site.contactForm&&<div style={{background:active.theme.background,color:active.theme.text,"--sf-form-primary":active.theme.primary} as React.CSSProperties}><PublicInquiry slug={publicSlug} language={active.language||"en"}/></div>}
+ </div>;
 }

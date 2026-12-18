@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import { Showcase } from "@/components/showcase";
+import { plans, cad, pricingQuery } from "@/lib/pricing";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -27,51 +28,6 @@ export default function Home() {
     "Landing page"
   ];
 
-  const plans = [
-    {
-      name: "Free",
-      price: "0",
-      description: "Explore your creativity.",
-      features: [
-        "Website builder access",
-        "Live website preview",
-        "SiteForge branding"
-      ]
-    },
-    {
-      name: "Starter",
-      price: "19.99",
-      description: "Bring your business online.",
-      features: [
-        "Premium templates",
-        "Monthly AI credits",
-        "Custom domain",
-        "Remove SiteForge branding"
-      ]
-    },
-    {
-      name: "Professional",
-      price: "39.99",
-      description: "More freedom to create.",
-      features: [
-        "Everything in Starter",
-        "Additional AI credits",
-        "Multiple websites",
-        "Advanced customization"
-      ]
-    },
-    {
-      name: "Agency",
-      price: "79.99",
-      description: "Designed for growing teams.",
-      features: [
-        "Everything in Professional",
-        "Higher AI limits",
-        "Client management",
-        "White-label websites"
-      ]
-    }
-  ];
 
   return (
     <main className="forge-home">
@@ -83,11 +39,11 @@ export default function Home() {
         <div className="forge-nav-links">
           <a href="#explore">Explore</a>
           <a href="#how">How it works</a>
-          <a href="#pricing">Pricing</a>
+          <Link href="/pricing">Pricing</Link>
         </div>
 
         <div className="forge-nav-actions">
-          <Link href="/login">Sign in</Link>
+          <Link href="/login">Log in</Link>
           <Link href="/signup" className="forge-white-btn">
             Get started <ArrowRight size={15} />
           </Link>
@@ -111,7 +67,7 @@ export default function Home() {
           <a href="#pricing" onClick={() => setMenuOpen(false)}>
             Pricing
           </a>
-          <Link href="/login">Sign in</Link>
+          <Link href="/login">Log in</Link>
           <Link href="/signup">Get started</Link>
         </div>
       )}
@@ -257,7 +213,7 @@ export default function Home() {
               <p>{plan.description}</p>
 
               <div className="forge-price">
-                ${plan.price}
+                ${cad(plan.cents)}
                 <small>/mo</small>
               </div>
 
@@ -270,8 +226,8 @@ export default function Home() {
                 ))}
               </div>
 
-              <Link href="/signup" className="forge-plan-button">
-                Explore builder
+              <Link href={"/pricing" + pricingQuery(plan.id)} className="forge-plan-button">
+                View plan
                 <ArrowRight size={15} />
               </Link>
             </article>
@@ -279,7 +235,7 @@ export default function Home() {
         </div>
 
         <p className="forge-small-text">
-          Proposed pricing in CAD.
+          Proposed monthly pricing in CAD. Current beta tools are available to all accounts. All plans propose three daily renewable credits.
           Paid subscriptions and premium features
           are not available yet.
         </p>
@@ -304,7 +260,7 @@ export default function Home() {
           © {new Date().getFullYear()} SiteForge AI
         </span>
 
-        <Link href="/login">Sign in</Link>
+        <Link href="/login">Log in</Link>
       </footer>
 
       <style>{`

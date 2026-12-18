@@ -5,13 +5,11 @@ import { useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, LoaderCircle, MailCheck, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Wordmark } from "@/components/wordmark";
-import { templateQuery } from "@/lib/templates";
-import type { TemplateId } from "@/lib/types";
+import type { authIntent } from "@/lib/auth-intent";
 
-export function AuthScreen({ mode, templateId }: { mode: "login" | "signup"; templateId?: TemplateId }) {
+export function AuthScreen({ mode, intent }: { mode: "login" | "signup"; intent: ReturnType<typeof authIntent> }) {
   const signup = mode === "signup";
-  const query = templateQuery(templateId);
-  const afterAuth = templateId ? "/builder" + query : "/dashboard";
+  const { query, destination: afterAuth, pricing } = intent;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
@@ -58,14 +56,14 @@ export function AuthScreen({ mode, templateId }: { mode: "login" | "signup"; tem
             <div className="sf-auth-success">
               <div className="sf-icon-tile"><MailCheck size={28} /></div>
               <h1>Check your inbox.</h1>
-              <p>We sent a confirmation link to <strong>{email}</strong>. Confirm your email, then sign in.</p>
-              <Link href={"/login" + query} className="sf-button sf-primary">Go to sign in <ArrowRight size={16} /></Link>
+              <p>We sent a confirmation link to <strong>{email}</strong>. Confirm your email, then log in.</p>
+              <Link href={"/login" + query} className="sf-button sf-primary">Go to login <ArrowRight size={16} /></Link>
             </div>
           ) : (
             <>
               <div className="sf-icon-tile"><Sparkles size={22} /></div>
               <h1>{signup ? "Start creating." : "Welcome back."}</h1>
-              <p className="sf-auth-intro">{signup ? "Create an account and begin your first website." : "Sign in to your creative workspace."}</p>
+              <p className="sf-auth-intro">{signup ? "Create an account and begin your first website." : pricing ? "Log in to compare and review your selected pricing plan." : "Log in to your creative workspace."}</p>
               <form onSubmit={submit} className="sf-auth-form">
                 <label htmlFor="auth-email">Email address</label>
                 <input id="auth-email" className="sf-input" autoComplete="email" type="email" placeholder="you@example.com" required value={email} onChange={e => setEmail(e.target.value)} />
@@ -77,13 +75,13 @@ export function AuthScreen({ mode, templateId }: { mode: "login" | "signup"; tem
                 {error && <p className="sf-error" role="alert">{error}</p>}
                 <button className="sf-button sf-primary sf-auth-submit" disabled={busy} type="submit">
                   {busy ? <LoaderCircle className="sf-spin" size={17} /> : null}
-                  {busy ? (signup ? "Creating account…" : "Signing in…") : (signup ? "Create account" : "Sign in")}
+                  {busy ? (signup ? "Creating account…" : "Logging in…") : (signup ? "Create account" : "Log in")}
                   {!busy && <ArrowRight size={17} />}
                 </button>
               </form>
               <p className="sf-auth-alternate">
                 {signup ? "Already have an account?" : "New to SiteForge?"}{" "}
-                <Link href={(signup ? "/login" : "/signup") + query}>{signup ? "Sign in" : "Create an account"}</Link>
+                <Link href={(signup ? "/login" : "/signup") + query}>{signup ? "Log in" : "Create an account"}</Link>
               </p>
             </>
           )}

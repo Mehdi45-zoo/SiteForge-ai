@@ -5,6 +5,7 @@ import { isUsageAdmin, aiEnabled } from "@/lib/generation-config";
 import { usageAdminClient } from "@/lib/usage-server";
 import { modelRate } from "@/lib/usage-pricing";
 import { Wordmark } from "@/components/wordmark";
+import { CreditBalance } from "@/components/credit-balance";
 
 type Row = { id:string; user_id:string|null; action:string; model:string; created_at:string; status:string; input_tokens:number|null; cached_input_tokens:number|null; output_tokens:number|null; rated_usd:number|string|null };
 const money=(value:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:4,maximumFractionDigits:6}).format(value);
@@ -29,6 +30,7 @@ export default async function UsagePage() {
     <header className="sf-usage-top"><Wordmark/><Link href="/dashboard" className="sf-button sf-secondary"><ArrowLeft size={16}/> Dashboard</Link></header>
     <div className="sf-usage-content">
       <div className="sf-usage-heading"><div><p className="sf-muted">Workspace / {admin?"Administrator":"Your account"}</p><h1>{admin?"Generation analytics.":"Your usage."}</h1><p className="sf-muted">{now.toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"})} · UTC reporting period</p></div><span className="sf-mode"><ShieldCheck size={14}/> {aiEnabled()?"Metered beta":"Template mode"}</span></div>
+      <CreditBalance/>
       {unavailable?<section className="sf-usage-notice"><Clock3 size={20}/><div><strong>Usage ledger is not available.</strong><p>No AI cost figures are shown until the database migration is installed and the ledger can be read. Existing template projects remain available.</p></div></section>:<>
         <div className="sf-usage-cards">
           <article><FileText size={20}/><span>AI requests</span><strong>{calls}</strong><small>{rows.filter(r=>r.status==="completed").length} completed</small></article>
@@ -40,7 +42,7 @@ export default async function UsagePage() {
         <section className="sf-usage-table"><h2>Generation history</h2>{rows.length===0?<p className="sf-muted">No metered generation requests this month. Local template creation does not use AI tokens.</p>:<div className="sf-usage-table-scroll"><table><thead><tr><th>Date (UTC)</th><th>Action</th><th>Model</th><th>Status</th><th>Input</th><th>Output</th><th>Rated USD</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td>{new Date(row.created_at).toISOString().slice(0,16).replace("T"," ")}</td><td>{row.action}</td><td>{row.model}</td><td>{row.status}</td><td>{row.input_tokens??"—"}</td><td>{row.output_tokens??"—"}</td><td>{row.rated_usd!==null?money(Number(row.rated_usd)):"—"}</td></tr>)}</tbody></table></div>}</section>
         <p className="sf-usage-disclosure">Rated costs use recorded provider token counts and the standard rates checked {modelRate.verifiedOn}. They are not invoices: cache-write charges, tax, infrastructure, exchange fees and other provider charges may differ. Unknown usage is never displayed as a zero cost.</p>
       </>}
-      <Link href="/builder" className="sf-button sf-primary">Open Forge Studio</Link>
+      <div className="sf-usage-actions"><Link href="/builder" className="sf-button sf-primary">Open Forge Studio</Link><Link href="/pricing" className="sf-button sf-secondary">Pricing &amp; plans</Link></div>
     </div>
   </main>;
 }

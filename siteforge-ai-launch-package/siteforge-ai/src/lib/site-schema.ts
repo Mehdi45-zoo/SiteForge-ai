@@ -14,6 +14,16 @@ const section = z.object({
 
 export const siteSchema = z.object({
   templateId: z.enum(templateIds).optional(),
+  language: z.enum(["en","fr"]).optional(),
+  contactForm: z.boolean().optional(),
+  translation: z.object({
+    language: z.enum(["en","fr"]),
+    enabled: z.boolean(),
+    siteName: z.string().min(1).max(80),
+    businessType: z.string().min(1).max(80),
+    description: z.string().max(500),
+    sections: z.array(section).min(3).max(12)
+  }).optional(),
   design: z.object({
     layout: z.enum(["split", "centered", "editorial"]),
     typography: z.enum(["modern", "serif"]),
