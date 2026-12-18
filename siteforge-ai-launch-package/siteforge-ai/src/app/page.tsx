@@ -404,7 +404,6 @@ export default function Home() {
           border-bottom: 1px solid #ffffff0b;
         }
 
-        .forge-logo {
 .forge-logo {
   display: inline-flex;
   align-items: center;
