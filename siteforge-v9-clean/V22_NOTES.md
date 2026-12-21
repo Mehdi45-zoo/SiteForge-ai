@@ -2,10 +2,13 @@
 
 V22 is an English-language beta security update. It does not activate AI billing,
 payments, domain hosting, new account entitlements or a lifetime website limit.
-The SQL migration in `supabase/pending/v22_security_hardening.sql` is prepared for
-explicit approval; it must not be applied automatically to production.
+The operator explicitly approved the migration. Supabase applied it successfully
+on December 21, 2026 at migration version 20261221230213.
+The exact applied SQL is recorded in
+`supabase/migrations/20261221230213_siteforge_v22_security_hardening.sql`.
+Do not reapply it to the production database.
 
-## Database changes (pending application)
+## Database changes (applied)
 - Moves eleven existing SiteForge SECURITY DEFINER implementations into
   `siteforge_internal`. Existing permitted RPC names and argument/return
   contracts are preserved by SECURITY INVOKER wrappers, with explicit EXECUTE
@@ -13,8 +16,9 @@ explicit approval; it must not be applied automatically to production.
   publish function has no public or authenticated callable wrapper. Service-only
   credit reservation is unchanged. Private implementation functions that must be
   called through invoker wrappers retain the narrowly required role grants.
-- **Before migration:** verify `siteforge_internal` is not part of the project's
-  exposed Data API schemas, review live schema drift and keep existing RLS.
+- **Verified before and after migration:** the Data API exposes only `public` and
+  `graphql_public`; an API request selecting `siteforge_internal` receives
+  PGRST106 / HTTP 406. Existing RLS remains enabled.
 - Adds a deny-by-default private per-user minute bucket for direct draft
   mutations (45/minute) and publish/restore operations (15/minute).
   Unpublishing remains available when the publication budget is exhausted;
@@ -77,6 +81,20 @@ explicit approval; it must not be applied automatically to production.
   RLS and role grants, V22 readiness, rollback-only database tests, advisor,
   and actual preview/API compatibility. Never read or send customer records for
   testing. A dedicated test account and authenticated browser acceptance are needed.
+
+## Hosted database acceptance — December 21, 2026
+- Migration history confirms 20261221230213 / siteforge_v22_security_hardening.
+- All V20, V21 and V22 rollback-only SQL acceptance tests passed against the
+  actual Supabase database. Four existing projects remain; no test projects or
+  write counters were left behind. All public/private SiteForge tables use RLS.
+- Public beta readiness and security readiness returned true; zero SiteForge
+  SECURITY DEFINER functions remain in the public schema.
+- Security advisor now reports only the existing leaked-password protection
+  warning. The anonymous and authenticated SECURITY DEFINER warnings are gone.
+- Actual Data API public read returned HTTP 200 for a synthetic nonexistent slug,
+  while the internal schema is still not exposed. Hosted authenticated browser
+  acceptance remains a separate task.
+- This is a review branch. No production Vercel alias or billing was changed.
 
 ## Provider and operational decisions still pending
 - Supabase's Security Advisor identified disabled breached-password protection.
