@@ -768,3 +768,6 @@ button:disabled { opacity:.5; cursor:not-allowed; }
 .sf-home-resources{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#aaa4b2;margin-top:12px}
 @media(max-width:700px){.sf-project-tools{grid-template-columns:1fr 1fr}.sf-project-search{grid-column:1/-1}.sf-simple-page{padding:18px 16px 45px}.sf-simple-page>header{margin-bottom:24px}.sf-simple-card{padding:18px}.sf-project-actions button{font-size:12px}.sf-project-actions{padding:9px 0}}
 @media(prefers-reduced-motion:reduce){.sf-app *, .forge-home *{animation-duration:.01ms!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+/* V16: truthful credit state and reset information */
+.sf-credit-state{margin-left:auto;font-size:10px;color:#b8b0c8;border:1px solid #383143;padding:3px 7px;border-radius:99px;white-space:nowrap}
+.sf-credit-box small{overflow-wrap:anywhere}

@@ -7,3 +7,12 @@ export function normalizeDomain(value:string):string|null{
  return domain;
 }
 export function publishAddress(slug:string,origin:string){return origin+"/s/"+slug;}
+
+import type { SiteDocument } from "./types";
+// Never pass an unreviewed alternate draft to a public renderer.
+export function publicDocument(site:SiteDocument):SiteDocument{
+ if(site.translation?.enabled)return site;
+ const {translation,...publicSite}=site;
+ void translation;
+ return publicSite;
+}

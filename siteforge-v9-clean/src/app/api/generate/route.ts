@@ -9,10 +9,12 @@ import { reserveUsage, finishUsage, linkUsage } from "@/lib/usage-server";
 import type { SiteDocument } from "@/lib/types";
 import { readJson,limitBurst,RequestProblem } from "@/lib/request-guard";
 
+import { revisionSchema,nextRevision,sameRevision,conflictMessage } from "@/lib/draft-revision";
+
 export const maxDuration=60;
 const inputSchema=z.object({
   prompt:z.string().trim().min(8).max(4000),business:z.string().max(100).optional(),
-  projectId:z.string().uuid().optional().or(z.literal("")),existingSite:siteSchema.nullable().optional()
+  projectId:z.string().uuid().optional().or(z.literal("")),existingSite:siteSchema.nullable().optional(),expectedUpdatedAt:revisionSchema.optional()
 });
 export async function POST(request:Request) {
   try {
@@ -23,11 +25,13 @@ export async function POST(request:Request) {
     const body=await readJson(request);
     const parsed=inputSchema.safeParse(body);
     if(!parsed.success)return NextResponse.json({error:"Please provide a detailed description within the supported size limits."},{status:400});
-    const {prompt,business,projectId}=parsed.data;
+    const {prompt,business,projectId,expectedUpdatedAt}=parsed.data;
+    const conflict=()=>NextResponse.json({error:conflictMessage,code:"draft_conflict"},{status:409});
     let existingSite=parsed.data.existingSite||null;
     if(projectId){
-      const {data:owned,error}=await supabase.from("projects").select("id,site_data").eq("id",projectId).eq("user_id",user.id).single();
+      const {data:owned,error}=await supabase.from("projects").select("id,site_data,updated_at").eq("id",projectId).eq("user_id",user.id).single();
       if(error||!owned)return NextResponse.json({error:"Project not found."},{status:404});
+      if(!sameRevision(expectedUpdatedAt,owned.updated_at))return conflict();
       const stored=siteSchema.safeParse(owned.site_data);
       if(!stored.success)return NextResponse.json({error:"This saved website could not be read."},{status:409});
       existingSite=stored.data;
@@ -55,14 +59,20 @@ export async function POST(request:Request) {
       if(existingSite?.language)site.language=existingSite.language;
       if(existingSite?.contactForm!==undefined)site.contactForm=existingSite.contactForm;
       if(existingSite?.templateId && !site.design)site.templateId=existingSite.templateId;
-    }else{site=localGenerate({prompt,business,projectId,existingSite});}
+    }else{
+      site=localGenerate({prompt,business,projectId,existingSite});
+      if(projectId&&existingSite&&JSON.stringify(existingSite)===JSON.stringify(site)){
+        return NextResponse.json({error:"No supported changes were detected. Try a specific color, layout, headline, Services: or About: request, or edit the website directly.",code:"no_change"},{status:422});
+      }
+    }
     const projectName=site.siteName.slice(0,80);
     const result=projectId?
-      await supabase.from("projects").update({name:projectName,site_data:site,updated_at:new Date().toISOString()}).eq("id",projectId).eq("user_id",user.id).select("id").single():
-      await supabase.from("projects").insert({user_id:user.id,name:projectName,site_data:site}).select("id").single();
-    if(result.error||!result.data)throw new Error("Could not save draft.");
+      await supabase.from("projects").update({name:projectName,site_data:site,updated_at:nextRevision(expectedUpdatedAt)}).eq("id",projectId).eq("user_id",user.id).eq("updated_at",expectedUpdatedAt!).select("id,updated_at").maybeSingle():
+      await supabase.from("projects").insert({user_id:user.id,name:projectName,site_data:site}).select("id,updated_at").single();
+    if(result.error)throw new Error("Could not save draft.");
+    if(!result.data)return conflict();
     if(usageId)await linkUsage(usageId,result.data.id);
-    return NextResponse.json({site,projectId:result.data.id,engine:useAi?"ai":"template"});
+    return NextResponse.json({site,projectId:result.data.id,updatedAt:result.data.updated_at,engine:useAi?"ai":"template"});
   }catch(err){
     if(err instanceof RequestProblem)return NextResponse.json({error:err.message},{status:err.status});
     console.error("SiteForge generation error",err instanceof Error ? err.name:"Unknown");

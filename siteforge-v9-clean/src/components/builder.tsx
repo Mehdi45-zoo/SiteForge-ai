@@ -15,9 +15,10 @@ import { addAlternate, languageSite, updateAlternate } from "@/lib/languages";
 import { readDraftHistory, rememberDraft, type DraftVersion } from "@/lib/draft-history";
 import { DraftHistory } from "./draft-history";
 import { pageOf } from "@/lib/site-navigation";
+import { duplicateName,renamedSite } from "@/lib/project-management";
 import { readRecovery,saveRecovery,clearRecovery } from "@/lib/draft-recovery";
 
-type Project = { id: string; name: string; site_data: SiteDocument | null };
+type Project = { id: string; name: string; site_data: SiteDocument | null; updated_at:string };
 type Message = { role: "user" | "assistant"; text: string };
 
 const starters = [
@@ -33,6 +34,8 @@ export function Builder({ userEmail, initialProject, initialSite, aiMode = false
   const [business, setBusiness] = useState(initialProject?.site_data?.siteName || initialSite?.siteName || "");
   const [site, setSite] = useState<SiteDocument | null>(initialProject?.site_data || initialSite || null);
   const [projectId, setProjectId] = useState(initialProject?.id || "");
+  const [revision,setRevision]=useState(initialProject?.updated_at);
+  const [conflict,setConflict]=useState(false);
   const [device,setDevice] = useState<"desktop"|"tablet"|"mobile">("desktop");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -48,7 +51,7 @@ export function Builder({ userEmail, initialProject, initialSite, aiMode = false
   const [recovery,setRecovery]=useState<ReturnType<typeof readRecovery>>(null);
   const [autosaveStatus,setAutosaveStatus]=useState("");
   useEffect(()=>{if(initialProject?.id&&initialProject.site_data){const copy=readRecovery(userEmail,initialProject.id);if(copy&&JSON.stringify(copy.site)!==JSON.stringify(initialProject.site_data))setRecovery(copy);else if(copy)clearRecovery(userEmail,initialProject.id);}},[initialProject,userEmail]);
-  useEffect(()=>{if(!dirty||!site||!projectId)return;const timer=window.setTimeout(()=>setAutosaveStatus(saveRecovery(userEmail,projectId,site)?"Recovery copy saved locally":"Recovery storage unavailable"),650);const close=(e:BeforeUnloadEvent)=>{saveRecovery(userEmail,projectId,site);e.preventDefault();e.returnValue="";};window.addEventListener("beforeunload",close);return()=>{window.clearTimeout(timer);window.removeEventListener("beforeunload",close);};},[dirty,site,projectId,userEmail]);
+  useEffect(()=>{if(!dirty||!site||!projectId)return;const timer=window.setTimeout(()=>setAutosaveStatus(saveRecovery(userEmail,projectId,site,conflict?undefined:revision)?"Recovery copy saved locally":"Recovery storage unavailable"),650);const close=(e:BeforeUnloadEvent)=>{saveRecovery(userEmail,projectId,site,conflict?undefined:revision);e.preventDefault();e.returnValue="";};window.addEventListener("beforeunload",close);return()=>{window.clearTimeout(timer);window.removeEventListener("beforeunload",close);};},[dirty,site,projectId,userEmail,revision,conflict]);
   useEffect(()=>{if(initialProject?.id&&initialProject.site_data){const ok=rememberDraft(initialProject.id,initialProject.site_data,"Opened saved draft");setHistoryError(!ok);setVersions(readDraftHistory(initialProject.id));}},[initialProject]);
   function capture(id:string,value:SiteDocument,label:string){setHistoryError(!rememberDraft(id,value,label));setVersions(readDraftHistory(id));}
   function restore(version:DraftVersion){if(dirty&&!window.confirm("Replace unsaved changes with this version?"))return;setSite(structuredClone(version.site));setDirty(true);setAlternate(false);setSectionIndex(0);setMode("visual");}
@@ -60,14 +63,16 @@ export function Builder({ userEmail, initialProject, initialSite, aiMode = false
       const a=document.createElement("a");a.href=url;a.download=(site.siteName.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,60)||"website")+".html";a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
     }catch{setError("Could not export this draft. Review the website fields and try again.");}
   }
-  function changeSite(value:SiteDocument){if(busy)return;setSite(value);setDirty(true);setRecovery(null);}
-  async function saveDraft(){
-    if(!site||busy)return;
+  function changeSite(value:SiteDocument){if(busy||conflict)return;setSite(value);setDirty(true);setRecovery(null);}
+  async function saveDraft(asCopy=false){
+    if(!site||busy||conflict&&!asCopy)return;
+    const draft=asCopy?renamedSite(site,duplicateName(site.siteName)):site;if(!draft)return;
     setBusy(true);setError("");
     try{
-      const response=await fetch("/api/projects/save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({projectId,site})});
-      const data=await response.json();if(!response.ok||!data.projectId)throw new Error(data.error||"Save failed.");
-      setSite(data.site);setProjectId(data.projectId);setDirty(false);capture(data.projectId,data.site,"Manual save");clearRecovery(userEmail,data.projectId);setRecovery(null);setAutosaveStatus("");
+      const response=await fetch("/api/projects/save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({projectId:asCopy?"":projectId,site:draft,expectedUpdatedAt:asCopy?undefined:revision})});
+      const data=await response.json();if(data.code==="draft_conflict")setConflict(true);if(!response.ok||!data.projectId)throw new Error(data.error||"Save failed.");
+      setSite(data.site);setProjectId(data.projectId);setRevision(data.updatedAt);setConflict(false);setDirty(false);capture(data.projectId,data.site,"Manual save");clearRecovery(userEmail,data.projectId);setRecovery(null);setAutosaveStatus("");
+      if(asCopy){clearRecovery(userEmail,projectId);window.location.assign("/builder/"+data.projectId);}
     }catch(e){setError(e instanceof Error?e.message:"Save failed.");}finally{setBusy(false);}
   }
   const log = useRef<HTMLDivElement>(null);
@@ -80,7 +85,7 @@ export function Builder({ userEmail, initialProject, initialSite, aiMode = false
   async function generate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const request = prompt.trim();
-    if (busy || dirty || request.length < 8) return;
+    if (busy || dirty || conflict || request.length < 8) return;
     setBusy(true);
     setError("");
     setMessages(old => [...old, { role: "user", text: request }]);
@@ -88,12 +93,13 @@ export function Builder({ userEmail, initialProject, initialSite, aiMode = false
       const response = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: request, business, projectId, existingSite: site })
+        body: JSON.stringify({ prompt: request, business, projectId, existingSite: site, expectedUpdatedAt:revision })
       });
       const data = await response.json();
+      if(data.code==="draft_conflict")setConflict(true);
       if (!response.ok || !data.site || !data.projectId) throw new Error(data.error || "Could not save this website.");
       setSite(data.site);
-      setProjectId(data.projectId);
+      setProjectId(data.projectId);setRevision(data.updatedAt);setConflict(false);
       setDirty(false);setSectionIndex(0);setAlternate(false);capture(data.projectId,data.site,site?"Generated update":"Created website");clearRecovery(userEmail,data.projectId);setRecovery(null);setAutosaveStatus("");
       setPrompt("");
       setMessages(old => [...old, {
@@ -115,11 +121,11 @@ export function Builder({ userEmail, initialProject, initialSite, aiMode = false
         <div className="sf-studio-left"><Link href="/dashboard" className="sf-icon-button" title="Back to dashboard" aria-label="Back to dashboard"><ArrowLeft size={19} /></Link><Wordmark /><span className="sf-studio-divider" /><div className="sf-studio-project"><strong>{site?.siteName || "Untitled website"}</strong><small>{dirty?"Unsaved changes":projectId ? "Draft saved" : "New project"}</small></div></div>
         <div className="sf-studio-actions">
           <Link href="/builder" className="sf-button sf-secondary sf-new-project"><Plus size={15} /> New</Link>
-          {site&&<button type="button" className="sf-button sf-secondary sf-code-open" disabled={!projectId||dirty||busy} title={!projectId||dirty?"Save the visual draft before opening Developer Studio":"Open independent source-code editor"} onClick={()=>setDeveloperOpen(true)}><Code2 size={16}/> Code</button>}
+          {site&&<button type="button" className="sf-button sf-secondary sf-code-open" disabled={!projectId||dirty||busy||conflict} title={!projectId||dirty?"Save the visual draft before opening Developer Studio":"Open independent source-code editor"} onClick={()=>setDeveloperOpen(true)}><Code2 size={16}/> Code</button>}
           {site&&<button type="button" className="sf-button sf-secondary sf-export-button" onClick={downloadSite} title="Download a static HTML copy without hosted forms or images"><Download size={15}/> Export HTML</button>}
           {projectId && <Link href={`/preview/${projectId}`} target="_blank" rel="noreferrer" className="sf-button sf-secondary"><ExternalLink size={15} /> Open preview</Link>}
-          {projectId&&!dirty&&<Link className="sf-button sf-primary" href={"/publish/"+projectId}><Globe size={15}/> Publish</Link>}
-          {dirty&&<button type="button" className="sf-button sf-primary" disabled={busy} onClick={saveDraft}>Save draft</button>}
+          {projectId&&!dirty&&!conflict&&<Link className="sf-button sf-primary" href={"/publish/"+projectId}><Globe size={15}/> Publish</Link>}
+          {dirty&&<button type="button" className="sf-button sf-primary" disabled={busy||conflict} onClick={()=>void saveDraft()}>Save draft</button>}
           <Link className="sf-button sf-secondary sf-usage-link" href="/usage">Usage</Link><span className="sf-avatar" title={userEmail}>{(userEmail || "S")[0].toUpperCase()}</span>
         </div>
       </header>
@@ -127,13 +133,14 @@ export function Builder({ userEmail, initialProject, initialSite, aiMode = false
         <section className="sf-chat" aria-label="Design assistant">
           <div className="sf-chat-header"><span className="sf-chat-symbol"><Sparkles size={19} /></span><div><h1>Forge Studio</h1><p>{aiMode ? "AI design assistant" : "Template assistant"}</p></div><span className="sf-mode">{aiMode ? "Metered beta" : "Template"}</span></div>
           <div className="sf-editor-tabs" aria-label="Studio modes">{(["chat","plan","visual","brand","inspect","history"] as const).map(m=><button type="button" key={m} aria-pressed={mode===m} disabled={busy||(m!=="chat"&&m!=="plan"&&!site)} onClick={()=>{setMode(m);setSectionIndex(0);}}>{({chat:"Forge",plan:"Plan",visual:"Edit",brand:"Brand",inspect:"Inspect",history:"History"})[m]}</button>)}</div>
-          <CreditBalance refresh={creditRefresh} compact/>
-          {recovery&&<div className="sf-recovery"><strong>Unsaved recovery copy found</strong><small>{new Date(recovery.savedAt).toLocaleString()}</small><div className="sf-editor-row"><button className="sf-button sf-secondary" disabled={busy} onClick={()=>{setSite(recovery.site);setDirty(true);setRecovery(null);setMode("visual");}}>Restore</button><button className="sf-button sf-secondary" disabled={busy} onClick={()=>{clearRecovery(userEmail,projectId);setRecovery(null);}}>Discard</button></div></div>}
+          <CreditBalance refresh={creditRefresh} compact aiMode={aiMode}/>
+          {conflict&&<div className="sf-recovery" role="alert"><strong>Draft version conflict</strong><small>Keep your current preview as a new private project, or reopen the latest saved version.</small><div className="sf-editor-row"><button className="sf-button sf-secondary" disabled={busy||!site} onClick={()=>void saveDraft(true)}>Save a copy</button><button className="sf-button sf-secondary" disabled={busy} onClick={()=>{if(window.confirm("Open the latest saved version? Any unsaved changes will remain in local recovery if available.")){if(dirty&&site)saveRecovery(userEmail,projectId,site,conflict?undefined:revision);window.location.assign("/builder/"+projectId);}}}>Open latest</button></div></div>}
+          {recovery&&<div className="sf-recovery"><strong>Unsaved recovery copy found</strong><small>{new Date(recovery.savedAt).toLocaleString()}</small><div className="sf-editor-row"><button className="sf-button sf-secondary" disabled={busy} onClick={()=>{setSite(recovery.site);setDirty(true);if(!recovery.revision||recovery.revision!==revision)setConflict(true);setRecovery(null);setMode("visual");}}>Restore</button><button className="sf-button sf-secondary" disabled={busy} onClick={()=>{clearRecovery(userEmail,projectId);setRecovery(null);}}>Discard</button></div></div>}
           {dirty&&autosaveStatus&&<p className="sf-recovery-status" role="status">{autosaveStatus} · Save draft to sync.</p>}
-          {mode==="plan"?<WebsiteBrief business={business} onApply={(name,brief)=>{setBusiness(name);setPrompt(brief);setMode("chat");}}/>:mode==="history"?<DraftHistory versions={versions} disabled={busy} onRestore={restore} error={historyError}/>:mode!=="chat"&&site?<>{mode==="visual"&&<div className="sf-language-editor"><label>Primary language <select value={site.language||"en"} disabled={!!site.translation} onChange={e=>changeSite({...site,language:e.target.value as "en"|"fr"})}><option value="en">English</option><option value="fr">Français</option></select></label>{!site.translation?<button type="button" className="sf-button sf-secondary" onClick={()=>{changeSite(addAlternate(site));setAlternate(true);setSectionIndex(0);}}>Add alternate language draft</button>:<><div className="sf-editor-row"><button type="button" className="sf-button sf-secondary" aria-pressed={!alternate} onClick={()=>{setAlternate(false);setSectionIndex(0);}}>Primary</button><button type="button" className="sf-button sf-secondary" aria-pressed={alternate} onClick={()=>{setAlternate(true);setSectionIndex(0);}}>{site.translation.language==="fr"?"French draft":"English draft"}</button></div><label className="sf-editor-checkbox"><input type="checkbox" checked={site.translation.enabled} onChange={e=>changeSite({...site,translation:{...site.translation!,enabled:e.target.checked}})}/> Alternate copy reviewed; show language selector publicly</label><small>Translate the alternate copy manually; automatic translation is not active.</small></>}</div>}
-          <VisualEditor site={languageSite(site,alternate&&mode==="visual")} index={sectionIndex} setIndex={setSectionIndex} onChange={updated=>changeSite(alternate&&mode==="visual"?updateAlternate(site,updated):updated)} onSave={saveDraft} busy={busy} dirty={dirty||!projectId} mode={mode}/>{error&&<p className="sf-error" role="alert">{error}</p>}</>:<>
+          {mode==="plan"?<WebsiteBrief business={business} onApply={(name,brief)=>{setBusiness(name);setPrompt(brief);setMode("chat");}}/>:mode==="history"?<DraftHistory versions={versions} disabled={busy} onRestore={restore} error={historyError}/>:mode!=="chat"&&site?<>{mode==="visual"&&<div className="sf-language-editor"><label>Primary language <select value={site.language||"en"} disabled={!!site.translation} onChange={e=>changeSite({...site,language:e.target.value as "en"|"fr"})}><option value="en">English</option><option value="fr">Français</option></select></label>{!site.translation?<button type="button" className="sf-button sf-secondary" onClick={()=>{changeSite(addAlternate(site));setAlternate(true);setSectionIndex(0);}}>Add alternate language draft</button>:<><div className="sf-editor-row"><button type="button" className="sf-button sf-secondary" aria-pressed={!alternate} onClick={()=>{setAlternate(false);setSectionIndex(0);}}>Primary</button><button type="button" className="sf-button sf-secondary" aria-pressed={alternate} onClick={()=>{setAlternate(true);setSectionIndex(0);}}>{site.translation.language==="fr"?"French draft":"English draft"}</button></div><label className="sf-editor-checkbox"><input type="checkbox" checked={site.translation.enabled} onChange={e=>changeSite({...site,translation:{...site.translation!,enabled:e.target.checked}})}/> Alternate copy reviewed; show language selector publicly</label><button type="button" className="sf-button sf-secondary" disabled={busy} onClick={()=>{if(window.confirm("Remove the alternate language draft?")){changeSite({...site,translation:undefined});setAlternate(false);setSectionIndex(0);}}}>Remove alternate draft</button><small>Translate the alternate copy manually; automatic translation is not active.</small></>}</div>}
+          <VisualEditor site={languageSite(site,alternate&&mode==="visual")} index={sectionIndex} setIndex={setSectionIndex} onChange={updated=>changeSite(alternate&&mode==="visual"?updateAlternate(site,updated):updated)} onSave={()=>void saveDraft()} busy={busy||conflict} dirty={dirty||!projectId} mode={mode}/>{error&&<p className="sf-error" role="alert">{error}</p>}</>:<>
           <div ref={log} className="sf-chat-log" role="log" aria-live="polite">
-            <div className="sf-chat-intro"><div className="sf-icon-tile"><Sparkles size={23} /></div><h2>{unsavedTemplate ? "Make this design yours." : site ? "Make it your own." : "What will you create?"}</h2><p>{unsavedTemplate ? "Name your project, then save the selected design. You can request supported color or theme changes." : site ? (aiMode ? "Describe the changes you want to make to your site." : "Try a different color, layout, or light and dark themes.") : "Describe your business, or start with an idea below. For specific content, add separate lines starting with Business:, Headline:, Services: or About:."}</p></div>
+            <div className="sf-chat-intro"><div className="sf-icon-tile"><Sparkles size={23} /></div><h2>{unsavedTemplate ? "Make this design yours." : site ? "Make it your own." : "What will you create?"}</h2><p>{unsavedTemplate ? "Name your project, then save the selected design. You can request supported color or theme changes." : site ? (aiMode ? "Describe the changes you want to make to your site." : "Try a different color, layout, or light and dark themes.") : "Describe your business, or start with an idea below. For specific content, add separate lines starting with Business:, Headline:, Tagline:, Services:, About:, Contact:, Description: or CTA:."}</p></div>
             {messages.map((message, index) => <div className={`sf-message sf-message-${message.role}`} key={index}><span>{message.role === "user" ? "You" : "Forge Studio"}</span><p>{message.text}</p></div>)}
             {busy && <div className="sf-message sf-message-assistant"><span>Forge Studio</span><p className="sf-working"><LoaderCircle size={15} className="sf-spin" /> Updating your draft…</p></div>}
           </div>
@@ -143,7 +150,7 @@ export function Builder({ userEmail, initialProject, initialSite, aiMode = false
             <label className="sf-sr-only" htmlFor="sf-prompt">Describe your website or request a change</label>
             <div className="sf-composer">
               <textarea id="sf-prompt" value={prompt} maxLength={4000} disabled={busy} onChange={e => setPrompt(e.target.value)} placeholder={site ? (aiMode ? "Describe the changes you want..." : "Describe a color, theme or layout change...") : "Describe the website you have in mind..."} />
-              <div className="sf-composer-bottom"><span>{prompt.length}/4000</span><button type="submit" className="sf-send" disabled={busy || dirty || prompt.trim().length < 8} aria-label={unsavedTemplate ? "Save template" : site ? "Apply changes" : "Generate website"}>{busy ? <LoaderCircle size={20} className="sf-spin" /> : <ArrowUp size={21} />}</button></div>
+              <div className="sf-composer-bottom"><span>{prompt.length}/4000</span><button type="submit" className="sf-send" disabled={busy || dirty || conflict || prompt.trim().length < 8} aria-label={unsavedTemplate ? "Save template" : site ? "Apply changes" : "Generate website"}>{busy ? <LoaderCircle size={20} className="sf-spin" /> : <ArrowUp size={21} />}</button></div>
             </div>
             {dirty&&<p className="sf-muted">Save manual changes before requesting a generation.</p>}{error && <p role="alert" className="sf-error">{error}</p>}
             <p className="sf-demo-note">{aiMode ? "Metered beta · request limits apply. Review generated content." : "Template mode · no AI charges. Structured templates, design styles and layout controls."}</p>

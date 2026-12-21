@@ -4,12 +4,13 @@ import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { siteSchema } from "@/lib/site-schema";
 import { SiteRenderer } from "@/components/site-renderer";
+import { publicDocument } from "@/lib/publishing";
 import { validPage,pageTitle } from "@/lib/site-navigation";
 export const dynamic="force-dynamic";
 const load=cache(async(slug:string)=>{
  if(!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)||slug.length<3||slug.length>60)return null;
  const supabase=await createClient();const {data,error}=await supabase.rpc("siteforge_get_public",{p_slug:slug});
- const parsed=siteSchema.safeParse(data);return error||!parsed.success?null:parsed.data;
+ const parsed=siteSchema.safeParse(data);return error||!parsed.success?null:publicDocument(parsed.data);
 });
 export async function generateMetadata({params,searchParams}:{params:Promise<{slug:string}>;searchParams:Promise<{page?:string}>}):Promise<Metadata>{
  const site=await load((await params).slug);
@@ -20,6 +21,6 @@ export async function generateMetadata({params,searchParams}:{params:Promise<{sl
 export default async function PublicSite({params,searchParams}:{params:Promise<{slug:string}>;searchParams:Promise<{page?:string}>}){
  const slug=(await params).slug;const site=await load(slug);if(!site)notFound();
  const supabase=await createClient();
- await supabase.rpc("siteforge_record_load",{p_slug:slug});
+ try{await supabase.rpc("siteforge_record_load",{p_slug:slug});}catch{/* Optional analytics must never stop the public page from loading. */}
  return <SiteRenderer site={site} publicSlug={slug} standalone pageParam={(await searchParams).page}/>;
 }

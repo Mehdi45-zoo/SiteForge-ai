@@ -20,12 +20,13 @@ export function PublishPanel({projectId,site,draftUpdatedAt,initialPublication,v
  const [origin,setOrigin]=useState("");
  useEffect(()=>setOrigin(window.location.origin),[]);
  const publicUrl=publication&&origin?publishAddress(publication.slug,origin):"";
+ const privateAlternate=!!site.translation&&!site.translation.enabled;
  const pending=publication?.is_live&&Date.parse(draftUpdatedAt)>Date.parse(publication.published_at);
  async function copyUrl(){try{await navigator.clipboard.writeText(publicUrl);setMessage("Public website link copied.");}catch{setError("Copy the public address from the field below.");}}
  async function perform(action:"publish"|"unpublish"|"restore",versionId?:string){
   if(busy)return;if(action==="publish"&&publication?.slug&&slug!==publication.slug&&!window.confirm("Change the public address? Existing links to the old address may stop working."))return;setBusy(true);setError("");setMessage("");
   try{
-   const response=await fetch("/api/publish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,projectId,slug,reviewed,versionId})});
+   const response=await fetch("/api/publish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,projectId,slug,reviewed,versionId,expectedUpdatedAt:draftUpdatedAt})});
    const data=await response.json();if(!response.ok)throw new Error(data.error||"Request failed.");
    if(action==="restore"){router.push("/builder/"+projectId);return;}
    if(action==="publish"){setPublication(data.publication);setMessage("Your saved website is published. Share its public address.");}
@@ -41,8 +42,9 @@ export function PublishPanel({projectId,site,draftUpdatedAt,initialPublication,v
  <Link className="sf-button sf-secondary" href={"/preview/"+projectId} target="_blank" rel="noreferrer"><Eye size={15}/> Preview saved draft</Link>
  {publication?.is_live&&<><Link className="sf-button sf-secondary" href={"/s/"+publication.slug} target="_blank" rel="noreferrer"><ExternalLink size={15}/> Open live website</Link><label className="sf-editor-field">Share address<input className="sf-input" value={publicUrl||"/s/"+publication.slug} readOnly onFocus={e=>e.currentTarget.select()}/></label><button type="button" className="sf-button sf-secondary" disabled={!publicUrl} onClick={copyUrl}><Copy size={15}/> Copy public link</button><p className="sf-muted">Last published: {new Date(publication.published_at).toLocaleString()}</p></>}
  {site.design?.navigation==="pages"&&<div className="sf-publish-pages"><strong>Preview pages</strong>{sitePages(site).map(p=><Link key={p} className="sf-button sf-secondary" target="_blank" rel="noreferrer" href={"/preview/"+projectId+"?page="+p}>{pageTitle[p]}</Link>)}</div>}
+ {privateAlternate&&<div className="sf-usage-notice"><AlertCircle size={18}/><div><strong>Review alternate language draft</strong><p>Enable the reviewed alternate language or remove it in Forge Studio before publishing. This protects unreviewed content.</p><Link className="sf-button sf-secondary" href={"/builder/"+projectId}>Open editor</Link></div></div>}
  <div className="sf-publish-review"><label><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/> I reviewed the website and have permission to publish its content. It contains no private contact information or unverified claims.</label></div>
- <button type="button" className="sf-button sf-primary" disabled={busy||unavailable||!reviewed||!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)||slug.length<3} onClick={()=>perform("publish")}>{busy?<LoaderCircle className="sf-spin" size={17}/>:<Globe size={17}/>} {publication?.is_live?"Publish update":"Publish website"}</button>
+ <button type="button" className="sf-button sf-primary" disabled={busy||unavailable||privateAlternate||!reviewed||!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)||slug.length<3} onClick={()=>perform("publish")}>{busy?<LoaderCircle className="sf-spin" size={17}/>:<Globe size={17}/>} {publication?.is_live?"Publish update":"Publish website"}</button>
  {publication?.is_live&&<button className="sf-button sf-secondary" disabled={busy} onClick={()=>{if(window.confirm("Unpublish this website? Visitors will no longer be able to open it."))void perform("unpublish");}}>Unpublish</button>}
  {error&&<p className="sf-error" role="alert">{error}</p>}{message&&<p role="status" className="sf-publish-ok">{message}</p>}
  <p className="sf-muted">Publishing uses the saved draft, not unsaved editor changes. Editing the draft will not affect the live snapshot.</p></section>

@@ -49,7 +49,7 @@ export default async function Dashboard() {
           <div><Sparkles size={24} className="sf-accent" /><h2>Your next idea starts here.</h2><p>{aiEnabled() ? "Describe your website and refine your generated draft." : "Describe a website and start with a template you can refine."}</p><Link href="/builder" className="sf-button sf-secondary">Open Forge Studio <ArrowUpRight size={16} /></Link></div>
           <div className="sf-banner-decoration" aria-hidden="true"><div /><div /><div /></div>
         </section>
-        <CreditBalance/>
+        <CreditBalance aiMode={aiEnabled()}/>
         <section id="projects" className="sf-project-section">
           <div className="sf-section-head"><h2>Saved websites</h2></div>
           {error ? <p className="sf-error" role="alert">Unable to load your projects. Refresh the page to retry.</p> : (

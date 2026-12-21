@@ -32,11 +32,11 @@ const colors=[["orange","#B45309"],["green","#16845B"],["red","#B91C1C"],["purpl
 const heading=(text:string)=>text.trim().slice(0,180);
 function briefField(prompt:string,label:string){return prompt.split(/\r?\n/).find(line=>line.toLowerCase().startsWith(label.toLowerCase()+":"))?.slice(label.length+1).trim();}
 export function localGenerate(input:Input):SiteDocument{
- const text=input.prompt.toLowerCase();
- const profile=profiles.find(p=>p.match.test(text))||fallback;
+ const text=input.prompt.split(/\r?\n/).filter(line=>!/^\s*(business|headline|tagline|description|services|about|contact|cta):/i.test(line)).join("\n").toLowerCase();
+ const profile=profiles.find(p=>p.match.test(input.prompt.toLowerCase()))||fallback;
  const name=(input.business?.trim()||briefField(input.prompt,"Business")||profile.type).slice(0,80);
  const color=colors.find(([word])=>new RegExp("\\b"+word+"\\b").test(text))?.[1];
- const explicitColor=input.prompt.match(/(?:primary color|accent color|couleur)\s*(?:to|:|=)?\s*(#[0-9a-f]{6})\b/i)?.[1];
+ const explicitColor=input.prompt.split(/\r?\n/).filter(line=>!/^\s*(business|headline|tagline|description|services|about|contact|cta):/i.test(line)).join("\n").match(/(?:primary color|accent color|couleur)\s*(?:to|:|=)?\s*(#[0-9a-f]{6})\b/i)?.[1];
  const dark=/\bdark\b|\bsombre\b/.test(text),light=/\blight\b|\bclair\b/.test(text);
  const style:Direction["style"]=/bento|futuristic|dark technology|next.gen/.test(text)?"bento":/editorial|luxury|elegant|warm and welcoming/.test(text)?"editorial":/corporate|classic/.test(text)?"classic":/minimal|modern/.test(text)?"minimal":undefined;
  const layout:Direction["layout"]|undefined=/centered|centred|center layout/.test(text)?"centered":/editorial|luxury|elegant/.test(text)?"editorial":/split layout/.test(text)?"split":undefined;
@@ -49,6 +49,9 @@ export function localGenerate(input:Input):SiteDocument{
   if(style||layout||pages||single){site.design={layout:"split",typography:"modern",visual:site.templateId||"none",...site.design,...(layout?{layout}:{}),...(style?{style,typography:style==="editorial"?"serif":"modern"}:{}),...(pages||single?{navigation:pages?"pages":"single"}:{})};}
   const change=input.prompt.match(/(?:hero|main) (?:title|heading|headline)\s+(?:to|:)\s*["“]?(.+?)["”]?$/i);
   if(change)site.sections=site.sections.map(s=>s.type==="hero"?{...s,title:heading(change[1])}:s);
+  const tagline=briefField(input.prompt,"Tagline");if(tagline)site.sections=site.sections.map(s=>s.type==="hero"?{...s,subtitle:heading(tagline)}:s);
+  const description=briefField(input.prompt,"Description");if(description)site.description=description.slice(0,500);
+  const cta=briefField(input.prompt,"CTA");if(cta)site.sections=site.sections.map(s=>s.type==="hero"?{...s,buttonText:cta.slice(0,80)}:s);
   const headline=briefField(input.prompt,"Headline");if(headline)site.sections=site.sections.map(s=>s.type==="hero"?{...s,title:heading(headline)}:s);
   const about=briefField(input.prompt,"About");if(about)site.sections=site.sections.map(s=>s.type==="about"?{...s,body:about.slice(0,2000)}:s);
   const contactCopy=briefField(input.prompt,"Contact");if(contactCopy)site.sections=site.sections.map(s=>s.type==="contact"?{...s,body:contactCopy.slice(0,2000)}:s);
@@ -72,7 +75,7 @@ export function localGenerate(input:Input):SiteDocument{
   const contactCopy=briefField(input.prompt,"Contact");
   const heroCopy=briefField(input.prompt,"Headline");
   const sections:SiteSection[]=[
-   {type:"hero",eyebrow:profile.type,title:heroCopy?heading(heroCopy):profile===fallback?`Discover ${name}.`:profile.title,subtitle:profile.subtitle,buttonText:profile.action,buttonHref:"#services"},
+   {type:"hero",eyebrow:profile.type,title:heroCopy?heading(heroCopy):profile===fallback?`Discover ${name}.`:profile.title,subtitle:briefField(input.prompt,"Tagline")?heading(briefField(input.prompt,"Tagline")!):profile.subtitle,buttonText:briefField(input.prompt,"CTA")?.slice(0,80)||profile.action,buttonHref:"#services"},
    {type:"services",title:profile.heading,subtitle:"Explore the possibilities and choose what fits your needs.",variant:chosen==="bento"?"spotlight":chosen==="editorial"?"list":"cards",items:offerings.map(t=>({title:t,description:`Add your actual ${t.toLowerCase()} details here, including what visitors can expect.`}))},
    {type:"about",title:`Meet ${name}`,eyebrow:"Our story",body:aboutCopy?aboutCopy.slice(0,2000):"Introduce your business, the people behind it and your approach. Replace this sample copy with your own story.",buttonText:"Get in touch",buttonHref:"#contact"},
    {type:"features",title:"Let's plan the next step",variant:"list",items:[{title:"Explore",description:"Learn about our services and decide what works for you."},{title:"Connect",description:"Share your requirements and ask any questions."},{title:"Plan",description:"Discuss the details, timing and next steps directly with us."}]},
@@ -80,7 +83,7 @@ export function localGenerate(input:Input):SiteDocument{
    {type:"contact",title:"Let's start a conversation.",body:contactCopy?contactCopy.slice(0,2000):"Add your business email, location and opening hours before sharing."},
    {type:"footer",title:name,body:"Review all website information before publishing."}
   ];
-  site={siteName:name,businessType:profile.type,description:`${name} — ${profile.subtitle}`.slice(0,500),theme:{...selectedTheme},design:{layout:layout||(chosen==="editorial"?"editorial":"split"),typography:chosen==="editorial"?"serif":"modern",visual:visuals,style:chosen,navigation:pages?"pages":"single",spacing:chosen==="editorial"?"airy":"balanced"},sections};
+  site={siteName:name,businessType:profile.type,description:(briefField(input.prompt,"Description")||`${name} — ${profile.subtitle}`).slice(0,500),theme:{...selectedTheme},design:{layout:layout||(chosen==="editorial"?"editorial":"split"),typography:chosen==="editorial"?"serif":"modern",visual:visuals,style:chosen,navigation:pages?"pages":"single",spacing:chosen==="editorial"?"airy":"balanced"},sections};
  }
  if(explicitColor||color&&(!input.existingSite||/color|colour|accent|primary|theme/.test(text)))site.theme.primary=explicitColor||color!;
  if(dark){site.theme.background="#111827";site.theme.text="#F8FAFC";}

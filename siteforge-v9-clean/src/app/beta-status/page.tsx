@@ -3,8 +3,9 @@ import { ArrowLeft,CheckCircle2,Clock3 } from "lucide-react";
 import { Wordmark } from "@/components/wordmark";
 const items=[
  ["Website template builder and editing",true,"Free template mode, design directions, page views, visual and code editors."],
- ["Accounts and project workspace",true,"Project organization, password screens, and browser-local recovery."],
+ ["Accounts and project workspace",true,"Project organization, password screens, revision-aware saving and browser-local recovery."],
  ["Hosted publishing",true,"Public SiteForge addresses, preview, sharing, publication history and contact form beta."],
+ ["Production database safeguards",false,"Public snapshot filtering and atomic reviewed publishing need the separately reviewed V16 database migration and live access tests."],
  ["Custom domains",false,"Domain planning only. Verified domain routing, ownership and TLS still need integration."],
  ["Metered AI generation",false,"Provider activation, measured usage, moderation and operational limits require separate review."],
  ["Paid subscriptions",false,"No checkout or paid entitlements are active."],
