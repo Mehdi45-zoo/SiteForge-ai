@@ -5,7 +5,7 @@ const items=[
  ["Website template builder and editing",true,"Free template mode, design directions, page views, visual and code editors."],
  ["Accounts and project workspace",true,"Project organization, password screens, revision-aware saving and browser-local recovery."],
  ["Hosted publishing",true,"Public SiteForge addresses, preview, sharing, publication history and contact form beta."],
- ["Production database safeguards",false,"Public snapshot filtering and atomic reviewed publishing need the separately reviewed V16 database migration and live access tests."],
+ ["Publishing database safeguards",true,"Reviewed publishing, owner isolation and public snapshot filtering passed isolated database checks. Full live account testing and the broader launch security review remain pending."],
  ["Custom domains",false,"Domain planning only. Verified domain routing, ownership and TLS still need integration."],
  ["Metered AI generation",false,"Provider activation, measured usage, moderation and operational limits require separate review."],
  ["Paid subscriptions",false,"No checkout or paid entitlements are active."],

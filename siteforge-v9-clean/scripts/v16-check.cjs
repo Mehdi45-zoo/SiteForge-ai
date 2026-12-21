@@ -10,7 +10,7 @@ const {creditBalanceSchema}=require('../src/lib/credits.ts');
 const {readRecovery,saveRecovery}=require('../src/lib/draft-recovery.ts');
 const id='aec12345-1111-4111-8111-111111111111',uid='user-one',old='2026-12-21T12:00:00.123456+00:00';
 const original=localGenerate({business:'Northstar',prompt:'Create a technology website'});
-let row={id,user_id:uid,site_data:original,updated_at:old},user={id:uid},writes=0,rpcs=[];
+let row={id,user_id:uid,site_data:original,updated_at:old},user={id:uid},writes=0,rpcs=[],missingReviewRpc=false;
 function query(){let filters=[],updates=null,insert=null;const result=()=>{
  if(insert){writes++;const newRow={...insert,id:'new-id',updated_at:nextRevision()};return {data:newRow,error:null};}
  if(!filters.every(([key,val])=>row[key]===val))return {data:null,error:null};
@@ -18,7 +18,7 @@ function query(){let filters=[],updates=null,insert=null;const result=()=>{
  };
  return {select(){return this;},eq(k,v){filters.push([k,v]);return this;},update(v){updates=v;return this;},insert(v){insert=v;return this;},single:async()=>result(),maybeSingle:async()=>result()};
 }
-const fake={auth:{getUser:async()=>({data:{user}})},from:()=>query(),rpc:async(name,args)=>{rpcs.push([name,args]);return name==='siteforge_publish_reviewed'?{error:{code:'PGRST202'},data:null}:{error:null,data:{slug:'northstar',is_live:true}};}};
+const fake={auth:{getUser:async()=>({data:{user}})},from:()=>query(),rpc:async(name,args)=>{rpcs.push([name,args]);return name==='siteforge_publish_reviewed'&&missingReviewRpc?{error:{code:'PGRST202'},data:null}:{error:null,data:{slug:'northstar',is_live:true}};}};
 const load=Module._load;
 Module._load=function(name,parent,main){
  if(name==='@/lib/supabase/server')return {createClient:async()=>fake};
@@ -58,7 +58,8 @@ async function main(){
  const pub={action:'publish',projectId:id,slug:'northstar',reviewed:true,expectedUpdatedAt:row.updated_at};
  assert.equal((await publish(req({...pub,expectedUpdatedAt:old}))).status,409);assert.equal(rpcs.length,0);
  row.site_data=alternate;assert.equal((await publish(req(pub))).status,409);assert.equal(rpcs.length,0);
- row.site_data=original;assert.equal((await publish(req(pub))).status,200);assert.deepEqual(rpcs.map(r=>r[0]),['siteforge_publish_reviewed','siteforge_publish']);
- console.log('V16 checks passed: revision precision, conflict handling, ownership, recovery, Eastern month boundary, credits, public language privacy, supported edits, and publishing fallback (mock database).');
+ row.site_data=original;assert.equal((await publish(req(pub))).status,200);assert.deepEqual(rpcs.map(r=>r[0]),['siteforge_publish_reviewed']);
+ missingReviewRpc=true;assert.equal((await publish(req(pub))).status,503);assert.deepEqual(rpcs.map(r=>r[0]),['siteforge_publish_reviewed','siteforge_publish_reviewed']);
+ console.log('V16 checks passed: revision precision, conflict handling, ownership, recovery, Eastern month boundary, credits, public language privacy, supported edits, and required reviewed publishing and fail-closed behavior (mock database).');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

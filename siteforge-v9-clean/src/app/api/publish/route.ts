@@ -24,9 +24,9 @@ export async function POST(request:Request){
     if(!draft.success)return NextResponse.json({error:"This draft must be validated before publishing."},{status:400});
     if(!sameRevision(v.expectedUpdatedAt,project.updated_at))return NextResponse.json({error:"The saved draft changed. Reopen the publishing page and review the latest version."},{status:409});
     if(draft.data.translation&&!draft.data.translation.enabled)return NextResponse.json({error:"An unreviewed alternate language draft is still stored. Review and enable it, or remove it in the editor before publishing."},{status:409});
-    // Prefer the atomic checked database function when the optional V16 migration has been installed.
-    let result=await supabase.rpc("siteforge_publish_reviewed",{p_project:v.projectId,p_slug:v.slug,p_expected:project.updated_at});
-    if(result.error?.code==="PGRST202"||result.error?.code==="42883")result=await supabase.rpc("siteforge_publish",{p_project:v.projectId,p_slug:v.slug});
+    // V17 requires the atomic reviewed RPC. Never fall back to unchecked publishing.
+    const result=await supabase.rpc("siteforge_publish_reviewed",{p_project:v.projectId,p_slug:v.slug,p_expected:project.updated_at});
+    if(result.error?.code==="PGRST202"||result.error?.code==="42883")return NextResponse.json({error:"Reviewed publishing is temporarily unavailable. The draft remains saved."},{status:503});
     if(result.error)return NextResponse.json({error:result.error.code==="23505"?"This website address is already taken.":result.error.code==="40001"?"The draft changed. Reopen publishing and review the latest version.":"Could not publish. Check the publishing storage and try again."},{status:409});
     return NextResponse.json({publication:result.data});
    }
