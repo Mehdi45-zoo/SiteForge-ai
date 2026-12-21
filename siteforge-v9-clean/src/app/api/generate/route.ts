@@ -22,11 +22,12 @@ export async function POST(request:Request) {
     const supabase=await createClient();
     const {data:{user}}=await supabase.auth.getUser();
     if(!user)return NextResponse.json({error:"Sign in to create a website."},{status:401});
-    limitBurst("generate:"+user.id,15);
-    await requireDurableLimit(supabase,"generate");
+
     const body=await readJson(request);
     const parsed=inputSchema.safeParse(body);
     if(!parsed.success)return NextResponse.json({error:"Please provide a detailed description within the supported size limits."},{status:400});
+    limitBurst("generate:"+user.id,15);
+    await requireDurableLimit(supabase,"generate");
     const {prompt,business,projectId,expectedUpdatedAt}=parsed.data;
     const conflict=()=>NextResponse.json({error:conflictMessage,code:"draft_conflict"},{status:409});
     let existingSite=parsed.data.existingSite||null;
@@ -71,6 +72,7 @@ export async function POST(request:Request) {
     const result=projectId?
       await supabase.from("projects").update({name:projectName,site_data:site,updated_at:nextRevision(expectedUpdatedAt)}).eq("id",projectId).eq("user_id",user.id).eq("updated_at",expectedUpdatedAt!).select("id,updated_at").maybeSingle():
       await supabase.from("projects").insert({user_id:user.id,name:projectName,site_data:site}).select("id,updated_at").single();
+    if(result.error?.code==="P0002")return NextResponse.json({error:"Draft write limit reached. Try again in a minute."},{status:429});
     if(result.error)throw new Error("Could not save draft.");
     if(!result.data)return conflict();
     if(usageId)await linkUsage(usageId,result.data.id);

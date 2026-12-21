@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, LoaderCircle, MailCheck, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { authFailure,passwordProblem } from "@/lib/password-policy";
 import { Wordmark } from "@/components/wordmark";
 import type { authIntent } from "@/lib/auth-intent";
 
@@ -21,7 +22,7 @@ export function AuthScreen({ mode, intent }: { mode: "login" | "signup"; intent:
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    if (signup && (!acknowledged || password.length < 12 || new TextEncoder().encode(password).length > 72)) { setError("Use a password of at least 12 characters (up to 72 UTF-8 bytes) and review the beta notice."); return; }
+    if(signup){const problem=passwordProblem(password,email);if(!acknowledged||problem){setError(problem||"Review the beta notice before creating an account.");return;}}
     setBusy(true);
     setError("");
     try {
@@ -31,16 +32,16 @@ export function AuthScreen({ mode, intent }: { mode: "login" | "signup"; intent:
           email, password,
           options: { emailRedirectTo: `${window.location.origin}/auth/callback${query}` }
         });
-        if (error) throw error;
+        if(error){setError(authFailure(mode,error.code));return;}
         if (data.session) window.location.assign(afterAuth);
         else setDone(true);
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        if(error){setError(authFailure(mode,error.code));return;}
         window.location.assign(afterAuth);
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+    } catch {
+      setError(authFailure(mode));
     } finally {
       setBusy(false);
     }

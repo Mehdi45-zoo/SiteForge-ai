@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 :root {
   --sf-bg:#09090b; --sf-panel:#111113; --sf-elevated:#18181b;
@@ -7,15 +6,15 @@
 }
 * { box-sizing:border-box; }
 html { scroll-behavior:smooth; }
-body { margin:0; min-height:100vh; background:var(--sf-bg); color:var(--sf-text); font-family:"DM Sans",Arial,sans-serif; }
-h1,h2,h3 { font-family:"Manrope",Arial,sans-serif; letter-spacing:-.045em; }
+body { margin:0; min-height:100vh; background:var(--sf-bg); color:var(--sf-text); font-family:"DM Sans Variable",Arial,sans-serif; }
+h1,h2,h3 { font-family:"Manrope Variable",Arial,sans-serif; letter-spacing:-.045em; }
 a { color:inherit; text-decoration:none; }
 button,input,textarea { font:inherit; }
 button:disabled { opacity:.5; cursor:not-allowed; }
 .sf-app { min-height:100vh; background:var(--sf-bg); color:var(--sf-text); color-scheme:dark; }
 .sf-app button:not(:disabled), .sf-app a { cursor:pointer; }
 .sf-app a:focus-visible,.sf-app button:focus-visible,.sf-app textarea:focus-visible,.sf-app input:focus-visible { outline:2px solid #c4b5fd; outline-offset:3px; }
-.sf-wordmark { display:inline-flex; align-items:baseline; font:800 29px/1.1 "Manrope",Arial,sans-serif; letter-spacing:-1.8px; color:#fafafa; flex-shrink:0; }
+.sf-wordmark { display:inline-flex; align-items:baseline; font:800 29px/1.1 "Manrope Variable",Arial,sans-serif; letter-spacing:-1.8px; color:#fafafa; flex-shrink:0; }
 .sf-wordmark span,.sf-accent { color:var(--sf-accent); }
 .sf-muted { color:var(--sf-muted); }
 .sf-button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:11px 16px; border:1px solid transparent; border-radius:10px; font-weight:700; font-size:13px; transition:background .18s,box-shadow .18s,transform .18s; white-space:nowrap; }
@@ -53,7 +52,7 @@ button:disabled { opacity:.5; cursor:not-allowed; }
 .sf-auth-footer { font-size:12px; color:#71717a; }
 .sf-auth-art { margin:16px 16px 16px 0; border:1px solid #30223e; border-radius:22px; display:grid; place-items:center; overflow:hidden; background:radial-gradient(ellipse at 55% 30%,#392057 0%,#171222 38%,#101014 78%); }
 .sf-auth-art-inner { padding:40px clamp(20px,4vw,65px); width:100%; max-width:750px; }
-.sf-auth-art-inner > p { text-align:left; font:800 clamp(28px,4.1vw,58px)/1.12 "Manrope",Arial,sans-serif; letter-spacing:-.055em; margin:35px 0 0; }
+.sf-auth-art-inner > p { text-align:left; font:800 clamp(28px,4.1vw,58px)/1.12 "Manrope Variable",Arial,sans-serif; letter-spacing:-.055em; margin:35px 0 0; }
 .sf-auth-art-inner > p span { color:#bca6ff; }
 .sf-art-window { transform:rotate(-3deg); background:#141418; border:1px solid #4a3f60; border-radius:16px; overflow:hidden; box-shadow:0 22px 90px #0009; }
 .sf-art-top { padding:13px; display:flex; align-items:center; gap:5px; border-bottom:1px solid #2b2733; }
@@ -250,7 +249,7 @@ button:disabled { opacity:.5; cursor:not-allowed; }
 }
 
 /* Signature hero monogram and the interactive design gallery. */
-.sf-hero-monogram { display:inline-flex; align-items:baseline; gap:2px; font-family:"Manrope",Arial,sans-serif; font-size:60px; line-height:.75; font-weight:800; letter-spacing:-5px; color:#fff; transform: translate(-2px,-3px); }
+.sf-hero-monogram { display:inline-flex; align-items:baseline; gap:2px; font-family:"Manrope Variable",Arial,sans-serif; font-size:60px; line-height:.75; font-weight:800; letter-spacing:-5px; color:#fff; transform: translate(-2px,-3px); }
 .sf-hero-monogram-dot { display:inline-block; width:13px; height:13px; border-radius:50%; background:#a78bfa; flex-shrink:0; }
 .sf-showcase-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:24px; margin-bottom:32px; }
 .sf-showcase-heading h2 { margin:0 0 14px; }
@@ -300,9 +299,9 @@ button:disabled { opacity:.5; cursor:not-allowed; }
 .sf-example-title small { color:#a1a1aa; font-size:11px; font-weight:400; display:block; margin-top:3px; }
 .sf-example-toolbar > a { flex-shrink:0; }
 .sf-example-frame { max-width:1500px; margin:0 auto; padding:18px; }
-.sf-template-site { container-type:inline-size; font-family:"DM Sans",Arial,sans-serif; color-scheme:light; }
+.sf-template-site { container-type:inline-size; font-family:"DM Sans Variable",Arial,sans-serif; color-scheme:light; }
 .sf-template-site section { scroll-margin-top:88px; }
-.sf-template-site h1,.sf-template-site h2,.sf-template-site h3 { font-family:"Manrope",Arial,sans-serif; line-height:1.07; }
+.sf-template-site h1,.sf-template-site h2,.sf-template-site h3 { font-family:"Manrope Variable",Arial,sans-serif; line-height:1.07; }
 .sf-template-nav { display:flex; align-items:center; justify-content:space-between; padding:22px 5%; gap:14px; border-bottom:1px solid var(--tpl-border); }
 .sf-template-nav strong { font-size:clamp(15px,2.1cqw,23px); font-weight:800; letter-spacing:-.04em; }
 .sf-template-nav nav { display:flex; gap:clamp(10px,2.8cqw,35px); align-items:center; font-size:13px; }

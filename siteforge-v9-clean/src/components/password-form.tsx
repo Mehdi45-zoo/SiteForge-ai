@@ -3,12 +3,13 @@ import Link from "next/link";
 import { useState,type FormEvent } from "react";
 import { ArrowRight,CheckCircle2,LoaderCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { passwordProblem } from "@/lib/password-policy";
 export function PasswordForm({mode}:{mode:"request"|"update"}){
  const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[confirm,setConfirm]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
  async function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();if(busy)return;setBusy(true);setMessage("");setError("");
   try{const supabase=createClient();
    if(mode==="request"){await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin+"/auth/callback?recovery=1"});setMessage("If this address has an account, a recovery message may arrive. Check your inbox and spam folder. Open the link in the same browser.");}
-   else{if(password!==confirm||password.length<12||new TextEncoder().encode(password).length>72){setError("Use matching passwords of at least 12 characters, up to 72 UTF-8 bytes.");return;}const {error:failure}=await supabase.auth.updateUser({password});if(failure)throw new Error("Unable to change password. You may need to request a new recovery link.");setPassword("");setConfirm("");setMessage("Password updated.");}
+   else{const problem=passwordProblem(password);if(password!==confirm||problem){setError(password!==confirm?"Passwords must match.":problem||"Choose a unique password.");return;}const {error:failure}=await supabase.auth.updateUser({password});if(failure)throw new Error("Unable to change password. You may need to request a new recovery link.");setPassword("");setConfirm("");setMessage("Password updated.");}
   }catch{setError("Unable to complete the request. Please try again later.");}finally{setBusy(false);}
  }
  return <form className="sf-auth-form" onSubmit={submit}>

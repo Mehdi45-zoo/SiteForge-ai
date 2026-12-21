@@ -268,7 +268,7 @@ export default function Home() {
           background: #09090b;
           color: #fafafa;
           min-height: 100vh;
-          font-family: "DM Sans", Arial, sans-serif;
+          font-family: "DM Sans Variable", Arial, sans-serif;
           overflow: hidden;
           color-scheme: dark;
         }
@@ -276,7 +276,7 @@ export default function Home() {
         .forge-home h1,
         .forge-home h2,
         .forge-home h3 {
-          font-family: "Manrope", Arial, sans-serif;
+          font-family: "Manrope Variable", Arial, sans-serif;
         }
 
         .forge-home a {
@@ -298,7 +298,7 @@ export default function Home() {
   display: inline-flex;
   align-items: center;
   gap: 0;
-  font-family: "Manrope", sans-serif;
+  font-family: "Manrope Variable", sans-serif;
   font-size: 29px;
   font-weight: 800;
   letter-spacing: -1.8px;

@@ -1,0 +1,51 @@
+const ts=require("typescript"),fs=require("node:fs"),path=require("node:path"),Module=require("node:module"),assert=require("node:assert/strict");
+require.extensions[".ts"]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,f);
+const load=Module._load;let user={id:"owner"},calls=[],rate={data:true,error:null},signOutError=null;
+const fake={auth:{getUser:async()=>({data:{user}}),signOut:async opts=>{calls.push(["signOut",opts]);return {error:signOutError};}},rpc:async(...args)=>{calls.push(args);return rate;}};
+Module._load=function(name,parent,main){
+ if(name==="@/lib/supabase/server")return {createClient:async()=>fake};
+ if(name==="@/lib/generation-config")return {aiEnabled:()=>false};
+ if(name==="@/lib/usage-server"||name==="@/lib/ai-engine")return {};
+ if(name.startsWith("@/"))return load(path.join(__dirname,"../src",name.slice(2))+".ts",parent,main);
+ return load(name,parent,main);
+};
+const {outboundPolicy,privateHeaders}=require("../src/lib/security-headers.ts");
+const {passwordProblem,authFailure}=require("../src/lib/password-policy.ts");
+const {clearLocalWorkspace}=require("../src/lib/local-workspace.ts");
+const {POST:sessions}=require("../src/app/api/account/sessions/route.ts");
+const {POST:signout}=require("../src/app/auth/signout/route.ts");
+const {POST:save}=require("../src/app/api/projects/save/route.ts");
+const {POST:generate}=require("../src/app/api/generate/route.ts");
+const {POST:publish}=require("../src/app/api/publish/route.ts");
+const req=(body,origin="https://sf.example.com")=>new Request("https://sf.example.com/api/test",{method:"POST",headers:{"Content-Type":"application/json",Origin:origin},body:JSON.stringify(body)});
+(async()=>{
+ assert.match(outboundPolicy("https://project.supabase.co"),/connect-src 'self' https:\/\/project\.supabase\.co;/);
+ assert.ok(!outboundPolicy("javascript:alert(1)").includes("javascript:"));
+ assert.ok(!outboundPolicy("https://user:password@bad.example/").includes("bad.example"));
+ assert.ok(!outboundPolicy("http://bad.example").includes("bad.example"));
+ assert.match(outboundPolicy("http://127.0.0.1:54321",true),/127\.0\.0\.1:54321/);
+ assert.equal(privateHeaders.find(h=>h.key==="Cache-Control").value,"private, no-store, max-age=0");
+ assert.ok(passwordProblem("password1234"));
+ assert.ok(passwordProblem("aaaaaaaaaaaa"));
+ assert.ok(passwordProblem("123456789012"));
+ assert.ok(passwordProblem("x".repeat(11)));
+ assert.ok(passwordProblem("😀".repeat(19)));
+ assert.ok(passwordProblem("matching-email","matching-email@example.com"));
+ assert.equal(passwordProblem("Rare Cloud! Cedar 58"),null);
+ assert.ok(!authFailure("login","user_not_found").includes("user_not_found"));
+ const m=new Map([["siteforge:recovery:v1:owner:id","draft"],["siteforge-developer-v1:id","code"],["siteforge:draft-versions:v1:id","history"],["siteforge:planned-domain:id","domain"],["sb-token","keep"],["unrelated","keep"]]);
+ const storage={get length(){return m.size},key:i=>[...m.keys()][i],removeItem:k=>m.delete(k)};
+ assert.equal(clearLocalWorkspace(storage),4);assert.deepEqual([...m.keys()],["sb-token","unrelated"]);
+ for(const handler of [save,generate,publish,sessions]){
+  calls=[];const res=await handler(req({},"https://evil.example.com"));assert.equal(res.status,403);assert.equal(calls.length,0,"Cross-origin request consumed quota");
+  assert.equal((await handler(req({}))).status,400);assert.equal(calls.length,0,"Malformed request consumed quota");
+ }
+ const body={action:"revoke-others"};
+ user=null;assert.equal((await sessions(req(body))).status,401);user={id:"owner"};
+ const result=await sessions(req(body));assert.equal(result.status,200);
+ assert.deepEqual(calls.at(-1),["signOut",{scope:"others"}]);assert.equal(result.headers.get("Cache-Control"),"private, no-store");
+ signOutError={message:"provider rejected"};assert.equal((await sessions(req(body))).status,503);
+ calls=[];assert.equal((await signout(req({},"https://other.example.com"))).status,403);assert.equal(calls.length,0);
+ assert.equal((await signout(req({}))).status,503);signOutError=null;assert.equal((await signout(req({}))).status,303);assert.deepEqual(calls.at(-1),["signOut",{scope:"global"}]);
+ console.log("V22 app checks passed: outbound policy, private headers, local password guard, exact local copy cleanup, pre-quota cross-origin/malformed rejection and session revocation error handling.");
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -30,6 +30,7 @@ export async function POST(request:Request){
   const site=renamedSite(project.site_data,name);
   if(!site)return NextResponse.json({error:"This draft could not be read."},{status:409});
   const result=v.action==="rename"?await supabase.from("projects").update({name,site_data:site,updated_at:new Date().toISOString()}).eq("id",project.id).eq("user_id",user.id).eq("updated_at",project.updated_at).select("id,name,created_at,updated_at,site_data").single():await supabase.from("projects").insert({user_id:user.id,name,site_data:site}).select("id,name,created_at,updated_at,site_data").single();
+  if(result.error?.code==="P0002")return NextResponse.json({error:"Draft write limit reached. Try again in a minute."},{status:429});
   if(result.error||!result.data)return NextResponse.json({error:"Could not update the project. Refresh and try again."},{status:409});
   return NextResponse.json({project:result.data});
  }catch(e){const problem=requestFailure(e,"Unable to update project.");return NextResponse.json({error:problem.message},{status:problem.status});}
