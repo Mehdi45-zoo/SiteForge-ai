@@ -3,6 +3,7 @@ import { templateIds } from "./types";
 
 const section = z.object({
   type: z.enum(["hero", "features", "about", "services", "gallery", "testimonials", "contact", "footer"]),
+  variant: z.enum(["cards","list","spotlight"]).optional(),
   eyebrow: z.string().max(100).optional(),
   title: z.string().max(180).optional(),
   subtitle: z.string().max(180).optional(),
@@ -27,7 +28,11 @@ export const siteSchema = z.object({
   design: z.object({
     layout: z.enum(["split", "centered", "editorial"]),
     typography: z.enum(["modern", "serif"]),
-    visual: z.enum([...templateIds, "none"] as const)
+    visual: z.enum([...templateIds, "none"] as const),
+    style: z.enum(["minimal","bento","editorial","classic"]).optional(),
+    navigation: z.enum(["single","pages"]).optional(),
+    brandMark: z.string().max(6).optional(),
+    spacing: z.enum(["compact","balanced","airy"]).optional()
   }).optional(),
   siteName: z.string().min(1).max(80),
   businessType: z.string().min(1).max(80),

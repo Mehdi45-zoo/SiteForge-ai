@@ -2,6 +2,7 @@ export const templateIds = ["nexus", "aether", "form-space", "maison", "the-tabl
 export type TemplateId = typeof templateIds[number];
 export type SiteSection = {
   type: "hero" | "features" | "about" | "services" | "gallery" | "testimonials" | "contact" | "footer";
+  variant?: "cards" | "list" | "spotlight";
   eyebrow?: string;
   title?: string;
   subtitle?: string;
@@ -26,6 +27,10 @@ export type SiteDocument = {
     layout: "split" | "centered" | "editorial";
     typography: "modern" | "serif";
     visual: TemplateId | "none";
+    style?: "minimal" | "bento" | "editorial" | "classic";
+    navigation?: "single" | "pages";
+    brandMark?: string;
+    spacing?: "compact" | "balanced" | "airy";
   };
   siteName: string;
   businessType: string;

@@ -1,61 +1,70 @@
 import { getTemplate } from "./templates";
-import type { SiteDocument, TemplateId } from "./types";
+import type { SiteDocument, SiteSection, TemplateId } from "./types";
 import { siteSchema } from "./site-schema";
 
 type Input = { prompt: string; business?: string; existingSite?: SiteDocument | null; projectId?: string };
-const categories = [
-  { match: /restaurant|bistro|dining|café|cafe|food|cuisine/, type: "Restaurant", visual: "the-table", title: "A place to savor.", items: ["Our menu", "The experience", "Visit us"] },
-  { match: /bakery|boulangerie|pastry|pâtisserie|cake/, type: "Bakery", visual: "none", title: "Freshly made. Thoughtfully shared.", items: ["Fresh pastries", "Special occasions", "Our selection"] },
-  { match: /architect|interior|real estate|immobilier/, type: "Architecture & Design", visual: "form-space", title: "Spaces with intention.", items: ["Design", "Planning", "Our approach"] },
-  { match: /fashion|clothing|apparel|boutique|style|vêtement/, type: "Fashion", visual: "maison", title: "Beyond the ordinary.", items: ["The collection", "Everyday essentials", "Our approach"] },
-  { match: /hardware|device|electronics|technology product/, type: "Technology", visual: "aether", title: "Designed for tomorrow.", items: ["Our products", "Design philosophy", "Product support"] },
-  { match: /software|saas|artificial intelligence|\bai\b|app development|startup/, type: "Software & Technology", visual: "nexus", title: "A smarter way forward.", items: ["The platform", "Your workflow", "Explore the possibilities"] },
-  { match: /construction|renovat|contractor|roofing|entrepreneur/, type: "Construction", visual: "none", title: "Build with confidence.", items: ["Construction", "Renovation", "Project planning"] },
-  { match: /cleaning|nettoyage/, type: "Cleaning", visual: "none", title: "A fresh start.", items: ["Residential cleaning", "Commercial cleaning", "Request a quote"] },
-  { match: /mechanic|automotive|garage|auto repair/, type: "Automotive", visual: "none", title: "Care for the road ahead.", items: ["Maintenance", "Diagnostics", "Repairs"] },
-  { match: /fitness|sport|wellness|gym/, type: "Fitness & Wellness", visual: "none", title: "Find your momentum.", items: ["Explore services", "Our approach", "Get in touch"] },
-  { match: /landscap|jardin|garden/, type: "Landscaping", visual: "none", title: "Make room for nature.", items: ["Design", "Planting", "Maintenance"] },
-  { match: /portfolio|photograph|creative|designer/, type: "Creative Studio", visual: "none", title: "Ideas made visible.", items: ["Selected work", "Creative services", "Collaborate"] }
-] as const;
-const colors = [["orange","#F97316"],["green","#16845B"],["red","#DC2626"],["purple","#9333EA"],["violet","#8B5CF6"],["blue","#2563EB"],["pink","#DB2777"],["gold","#AC7B35"],["noir","#1F2937"]] as const;
-export function localGenerate(input: Input): SiteDocument {
-  const text = input.prompt.toLowerCase();
-  const category = categories.find(c => c.match.test(text));
-  const name = (input.business?.trim() || category?.type || "Your business").slice(0,80);
-  const color = colors.find(([word])=>new RegExp(`\\b${word}\\b`).test(text))?.[1];
-  const dark = /\bdark\b|\bsombre\b/.test(text);
-  const light = /\blight\b|\bclair\b/.test(text);
-  const layout = /centered|centred|center layout/.test(text) ? "centered" : /editorial|luxury|elegant|minimalist/.test(text) ? "editorial" : undefined;
-  let site: SiteDocument;
-  if (input.existingSite) {
-    site = structuredClone(input.existingSite);
-    if (!input.projectId && input.business?.trim()) {
-      site.siteName = name;
-      site.sections = site.sections.map(s=>s.type==="footer"?{...s,title:name}:s);
-    }
-    if (layout) site.design = { layout, typography: layout==="editorial"?"serif":"modern", visual: site.design?.visual || site.templateId || "none" };
-    // Explicit, local text-edit command; not presented as natural-language AI.
-    const heading = input.prompt.match(/(?:hero|main) (?:title|heading|headline)\s+(?:to|:)\s*["“]?(.+?)["”]?$/i);
-    if (heading) site.sections = site.sections.map(s=>s.type==="hero"?{...s,title:heading[1].trim().slice(0,180)}:s);
-  } else {
-    const type=category?.type || "Professional Services";
-    const visual=(category?.visual || "none") as TemplateId | "none";
-    const base = getTemplate(visual);
-    const theme = base?.theme || {primary:"#2563EB",background:"#F7F8FA",text:"#171B25",accent:"#93C5FD"};
-    site = {
-      siteName:name,businessType:type,description:`Explore ${name} and learn how to get in touch.`,theme:{...theme},
-      design:{layout:layout || (visual==="none"?"centered":"split"),typography:layout==="editorial"?"serif":"modern",visual},
-      sections:[
-        {type:"hero",eyebrow:type,title:category?.title || `Welcome to ${name}`,subtitle:`Discover ${name}. Explore our approach and find the right next step for you.`,buttonText:"Explore our services",buttonHref:"#website-section-1"},
-        {type:"services",title:"Explore our services",items:(category?.items || ["Our services","Our approach","Get in touch"]).map(title=>({title,description:"Add details about this offering and what visitors can expect."}))},
-        {type:"about",title:`Meet ${name}`,body:"Introduce the business, your team and what makes your approach distinctive."},
-        {type:"contact",title:"Let’s start a conversation.",body:"Add your contact details, location and opening hours before sharing."},
-        {type:"footer",title:name,body:"Review all website information before publishing."}
-      ]
-    };
-  }
-  if (color) site.theme.primary=color;
-  if (dark) {site.theme.background="#111827";site.theme.text="#FFFFFF";}
-  else if(light) {site.theme.background="#FFFFFF";site.theme.text="#111827";}
-  return siteSchema.parse(site);
+type Theme = SiteDocument["theme"];
+type Direction = NonNullable<SiteDocument["design"]>;
+type Profile={match:RegExp;type:string;visual:TemplateId|"none";title:string;subtitle:string;action:string;heading:string;items:string[];theme:Theme;style:NonNullable<Direction["style"]>};
+const palette=(primary:string,background:string,text:string,accent:string):Theme=>({primary,background,text,accent});
+const profiles:Profile[]=[
+ {match:/bakery|boulangerie|pastry|pâtisserie|cake/,type:"Bakery",visual:"none",title:"A little joy, freshly made.",subtitle:"Explore our bakery and find something for every occasion.",action:"Explore the selection",heading:"From the bakery",items:["Pastries & treats","Special occasions","Seasonal selection"],theme:palette("#84522E","#FFF8EF","#33251B","#D8A979"),style:"editorial"},
+ {match:/restaurant|bistro|dining|café|cafe|food|cuisine/,type:"Restaurant",visual:"the-table",title:"Make time for the table.",subtitle:"Discover the menu, the atmosphere and everything you need to plan your visit.",action:"Explore the menu",heading:"An experience to discover",items:["Menu","Dining experience","Private occasions"],theme:palette("#D8AA74","#211B16","#F7EEE3","#E8CBA7"),style:"editorial"},
+ {match:/architect|interior|real estate|immobilier/,type:"Architecture & Design",visual:"form-space",title:"Spaces with intention.",subtitle:"Explore our design perspective and imagine the possibilities for your next space.",action:"Explore our approach",heading:"Create a space that feels right",items:["Architecture","Interior design","Project planning"],theme:palette("#51493C","#F6F2EB","#292724","#BCAD94"),style:"editorial"},
+ {match:/fashion|clothing|apparel|boutique|vêtement/,type:"Fashion",visual:"maison",title:"Beyond the ordinary.",subtitle:"Discover a considered collection and a new perspective on everyday style.",action:"Discover the collection",heading:"The collection",items:["Everyday pieces","The collection","Style inspiration"],theme:palette("#684B3B","#F6F0E8","#30241F","#B79B86"),style:"editorial"},
+ {match:/hardware|device|electronics|technology product/,type:"Technology",visual:"aether",title:"Designed for tomorrow.",subtitle:"Explore the product, its purpose and the details that shape the experience.",action:"Discover the product",heading:"Every detail has a purpose",items:["Product overview","Design philosophy","Support"],theme:palette("#242420","#F1EDE6","#282621","#B5A383"),style:"minimal"},
+ {match:/software|saas|artificial intelligence|\bai\b|app development|startup|technology/,type:"Software & Technology",visual:"nexus",title:"A smarter way forward.",subtitle:"Explore the platform, discover its possibilities and find the right way to get started.",action:"Explore the platform",heading:"Built around your workflow",items:["Platform overview","Workflow","Getting started"],theme:palette("#A78BFA","#100D1D","#F7F4FF","#D8B4FE"),style:"bento"},
+ {match:/construction|renovat|contractor|roofing|entrepreneur/,type:"Construction",visual:"none",title:"Build with confidence.",subtitle:"Explore your options, plan your next project and get in touch to discuss the details.",action:"Explore our services",heading:"From concept to completion",items:["Construction","Renovation","Project planning"],theme:palette("#E8A34D","#151A22","#F2F4F8","#A9B8C9"),style:"classic"},
+ {match:/cleaning|nettoyage/,type:"Cleaning",visual:"none",title:"A fresh start.",subtitle:"Find out about our services and discuss what your space needs.",action:"Explore cleaning services",heading:"A cleaner space",items:["Residential cleaning","Commercial cleaning","Request a quote"],theme:palette("#146C91","#F1F9FC","#173243","#79B7C9"),style:"minimal"},
+ {match:/mechanic|automotive|garage|auto repair/,type:"Automotive",visual:"none",title:"Care for the road ahead.",subtitle:"Explore service options and get in touch about your vehicle.",action:"Explore our services",heading:"Vehicle care",items:["Maintenance","Diagnostics","Repairs"],theme:palette("#C5D3E7","#171B24","#F5F7FA","#7B90AE"),style:"classic"},
+ {match:/landscap|jardin|garden/,type:"Landscaping",visual:"none",title:"Make room for nature.",subtitle:"Imagine your outdoor space and explore ways to plan your next project.",action:"Explore our approach",heading:"Outdoor spaces",items:["Design","Planting","Maintenance"],theme:palette("#23734D","#F1F7F0","#172B20","#90B69A"),style:"editorial"},
+ {match:/portfolio|photograph|creative|designer/,type:"Creative Studio",visual:"none",title:"Ideas made visible.",subtitle:"Explore the work, the process and the ideas behind the studio.",action:"View the work",heading:"A creative perspective",items:["Selected work","Creative services","Collaborate"],theme:palette("#A25736","#F8F4EF","#292421","#CEAB99"),style:"editorial"},
+ {match:/education|tutor|school|learning/,type:"Education",visual:"none",title:"Make space to learn.",subtitle:"Explore learning opportunities and find information about getting started.",action:"Explore programs",heading:"Learning opportunities",items:["Programs","Learning resources","Get in touch"],theme:palette("#315FA6","#F4F7FE","#202E46","#9CB6E7"),style:"minimal"},
+];
+const fallback:Profile={match:/$a/,type:"Professional Services",visual:"none",title:"A better way to get started.",subtitle:"Explore our approach, learn about our services and discuss what comes next.",action:"Explore our services",heading:"What we offer",items:["Our services","Our approach","Get in touch"],theme:palette("#315FA6","#F7F8FA","#171B25","#93B4DE"),style:"minimal"};
+const colors=[["orange","#B45309"],["green","#16845B"],["red","#B91C1C"],["purple","#7E22CE"],["violet","#7C3AED"],["blue","#2563EB"],["pink","#BE185D"],["gold","#AC7B35"],["noir","#1F2937"]] as const;
+const heading=(text:string)=>text.trim().slice(0,180);
+function briefField(prompt:string,label:string){return prompt.split(/\r?\n/).find(line=>line.toLowerCase().startsWith(label.toLowerCase()+":"))?.slice(label.length+1).trim();}
+export function localGenerate(input:Input):SiteDocument{
+ const text=input.prompt.toLowerCase();
+ const profile=profiles.find(p=>p.match.test(text))||fallback;
+ const name=(input.business?.trim()||briefField(input.prompt,"Business")||profile.type).slice(0,80);
+ const color=colors.find(([word])=>new RegExp("\\b"+word+"\\b").test(text))?.[1];
+ const explicitColor=input.prompt.match(/(?:primary color|accent color|couleur)\s*(?:to|:|=)?\s*(#[0-9a-f]{6})\b/i)?.[1];
+ const dark=/\bdark\b|\bsombre\b/.test(text),light=/\blight\b|\bclair\b/.test(text);
+ const style:Direction["style"]=/bento|futuristic|dark technology|next.gen/.test(text)?"bento":/editorial|luxury|elegant|warm and welcoming/.test(text)?"editorial":/corporate|classic/.test(text)?"classic":/minimal|modern/.test(text)?"minimal":undefined;
+ const layout:Direction["layout"]|undefined=/centered|centred|center layout/.test(text)?"centered":/editorial|luxury|elegant/.test(text)?"editorial":/split layout/.test(text)?"split":undefined;
+ const pages=/multi.?page|multiple pages|separate pages/.test(text);
+ const single=/single.?page|one.?page/.test(text);
+ let site:SiteDocument;
+ if(input.existingSite){
+  site=structuredClone(input.existingSite);
+  if(!input.projectId&&input.business?.trim()){site.siteName=name;site.sections=site.sections.map(s=>s.type==="footer"?{...s,title:name}:s);}
+  if(style||layout||pages||single){site.design={layout:"split",typography:"modern",visual:site.templateId||"none",...site.design,...(layout?{layout}:{}),...(style?{style,typography:style==="editorial"?"serif":"modern"}:{}),...(pages||single?{navigation:pages?"pages":"single"}:{})};}
+  const change=input.prompt.match(/(?:hero|main) (?:title|heading|headline)\s+(?:to|:)\s*["“]?(.+?)["”]?$/i);
+  if(change)site.sections=site.sections.map(s=>s.type==="hero"?{...s,title:heading(change[1])}:s);
+ }else{
+  const chosen=style||profile.style;
+  const visuals=profile.visual;
+  const selectedTheme=style==="bento"&&profile.visual==="none"?palette("#A78BFA","#100D1D","#F7F4FF","#D8B4FE"):profile.theme;
+  const providedServices=briefField(input.prompt,"Services")?.split(/[,;|]/).map(v=>v.trim().slice(0,120)).filter(Boolean).slice(0,8);
+  const offerings=providedServices?.length?providedServices:profile.items;
+  const aboutCopy=briefField(input.prompt,"About");
+  const heroCopy=briefField(input.prompt,"Headline");
+  const sections:SiteSection[]=[
+   {type:"hero",eyebrow:profile.type,title:heroCopy?heading(heroCopy):profile===fallback?`Discover ${name}.`:profile.title,subtitle:profile.subtitle,buttonText:profile.action,buttonHref:"#services"},
+   {type:"services",title:profile.heading,subtitle:"Explore the possibilities and choose what fits your needs.",variant:chosen==="bento"?"spotlight":chosen==="editorial"?"list":"cards",items:offerings.map(t=>({title:t,description:`Add your actual ${t.toLowerCase()} details here, including what visitors can expect.`}))},
+   {type:"about",title:`Meet ${name}`,eyebrow:"Our story",body:aboutCopy?aboutCopy.slice(0,2000):"Introduce your business, the people behind it and your approach. Replace this sample copy with your own story.",buttonText:"Get in touch",buttonHref:"#contact"},
+   {type:"features",title:"Let's plan the next step",variant:"list",items:[{title:"Explore",description:"Learn about our services and decide what works for you."},{title:"Connect",description:"Share your requirements and ask any questions."},{title:"Plan",description:"Discuss the details, timing and next steps directly with us."}]},
+   ...( /\bgallery\b|selected work|portfolio/.test(text)?[{type:"gallery",title:"Selected work",body:"Add real project images and descriptions before sharing.",variant:"spotlight",items:[{title:"Project showcase",description:"Describe a real project or collection here."}]} as SiteSection]:[]),
+   {type:"contact",title:"Let's start a conversation.",body:"Add your business email, location and opening hours before sharing."},
+   {type:"footer",title:name,body:"Review all website information before publishing."}
+  ];
+  site={siteName:name,businessType:profile.type,description:`${name} — ${profile.subtitle}`.slice(0,500),theme:{...selectedTheme},design:{layout:layout||(chosen==="editorial"?"editorial":"split"),typography:chosen==="editorial"?"serif":"modern",visual:visuals,style:chosen,navigation:pages?"pages":"single",spacing:chosen==="editorial"?"airy":"balanced"},sections};
+ }
+ if(color||explicitColor)site.theme.primary=explicitColor||color!;
+ if(dark){site.theme.background="#111827";site.theme.text="#F8FAFC";}
+ else if(light){site.theme.background="#FFFFFF";site.theme.text="#111827";}
+ if(site.design?.visual!=="none"&&site.design?.visual&&!getTemplate(site.design.visual))site.design.visual="none";
+ return siteSchema.parse(site);
 }

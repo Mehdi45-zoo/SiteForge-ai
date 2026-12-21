@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useRef, useEffect, type FormEvent } from "react";
-import { ArrowLeft, ArrowUp, ExternalLink, Globe, LoaderCircle, Monitor, Smartphone, Sparkles, CheckCircle2, Plus, Download, Code2 } from "lucide-react";
+import { ArrowLeft, ArrowUp, ExternalLink, Globe, LoaderCircle, Monitor, Tablet, Smartphone, Sparkles, CheckCircle2, Plus, Download, Code2 } from "lucide-react";
 import { SiteRenderer } from "@/components/site-renderer";
 import { Wordmark } from "@/components/wordmark";
 import type { SiteDocument } from "@/lib/types";
@@ -12,6 +12,9 @@ import { DeveloperStudio } from "./developer-studio";
 import { WebsiteBrief } from "./website-brief";
 import { staticExport } from "@/lib/static-export";
 import { addAlternate, languageSite, updateAlternate } from "@/lib/languages";
+import { readDraftHistory, rememberDraft, type DraftVersion } from "@/lib/draft-history";
+import { DraftHistory } from "./draft-history";
+import { pageOf } from "@/lib/site-navigation";
 
 type Project = { id: string; name: string; site_data: SiteDocument | null };
 type Message = { role: "user" | "assistant"; text: string };
@@ -19,25 +22,31 @@ type Message = { role: "user" | "assistant"; text: string };
 const starters = [
   "Create a modern bakery website with a warm, light design.",
   "Create a construction company website with orange accents.",
-  "Create an elegant restaurant website with a dark theme."
+  "Create an elegant restaurant website with a dark theme.",
+  "Create a next-gen SaaS website with a bento layout and separate pages."
 ];
-const edits = ["Change the primary color to blue.", "Use a dark background.", "Use a light background.", "Use an editorial layout."];
+const edits = ["Change the primary color to blue.", "Use a dark background.", "Use a next-gen bento design.", "Use an editorial layout.", "Use separate pages."];
 
 export function Builder({ userEmail, initialProject, initialSite, aiMode = false }: { userEmail: string; initialProject?: Project; initialSite?: SiteDocument; aiMode?: boolean }) {
   const [prompt, setPrompt] = useState(initialSite ? "Save this template as my website." : "");
   const [business, setBusiness] = useState(initialProject?.site_data?.siteName || initialSite?.siteName || "");
   const [site, setSite] = useState<SiteDocument | null>(initialProject?.site_data || initialSite || null);
   const [projectId, setProjectId] = useState(initialProject?.id || "");
-  const [mobile, setMobile] = useState(false);
+  const [device,setDevice] = useState<"desktop"|"tablet"|"mobile">("desktop");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [developerOpen,setDeveloperOpen]=useState(false);
-  const [mode,setMode]=useState<"chat"|"plan"|EditMode>("chat");
+  const [mode,setMode]=useState<"chat"|"plan"|"history"|EditMode>("chat");
   const [sectionIndex,setSectionIndex]=useState(0);
   const [dirty,setDirty]=useState(false);
   const [alternate,setAlternate]=useState(false);
   const [creditRefresh,setCreditRefresh]=useState(0);
+  const [versions,setVersions]=useState<DraftVersion[]>([]);
+  const [historyError,setHistoryError]=useState(false);
+  useEffect(()=>{if(initialProject?.id&&initialProject.site_data){const ok=rememberDraft(initialProject.id,initialProject.site_data,"Opened saved draft");setHistoryError(!ok);setVersions(readDraftHistory(initialProject.id));}},[initialProject]);
+  function capture(id:string,value:SiteDocument,label:string){setHistoryError(!rememberDraft(id,value,label));setVersions(readDraftHistory(id));}
+  function restore(version:DraftVersion){if(dirty&&!window.confirm("Replace unsaved changes with this version?"))return;setSite(structuredClone(version.site));setDirty(true);setAlternate(false);setSectionIndex(0);setMode("visual");}
   function downloadSite(){
     if(!site)return;
     try {
@@ -53,7 +62,7 @@ export function Builder({ userEmail, initialProject, initialSite, aiMode = false
     try{
       const response=await fetch("/api/projects/save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({projectId,site})});
       const data=await response.json();if(!response.ok||!data.projectId)throw new Error(data.error||"Save failed.");
-      setSite(data.site);setProjectId(data.projectId);setDirty(false);
+      setSite(data.site);setProjectId(data.projectId);setDirty(false);capture(data.projectId,data.site,"Manual save");
     }catch(e){setError(e instanceof Error?e.message:"Save failed.");}finally{setBusy(false);}
   }
   const log = useRef<HTMLDivElement>(null);
@@ -80,11 +89,11 @@ export function Builder({ userEmail, initialProject, initialSite, aiMode = false
       if (!response.ok || !data.site || !data.projectId) throw new Error(data.error || "Could not save this website.");
       setSite(data.site);
       setProjectId(data.projectId);
-      setDirty(false);setSectionIndex(0);setAlternate(false);
+      setDirty(false);setSectionIndex(0);setAlternate(false);capture(data.projectId,data.site,site?"Generated update":"Created website");
       setPrompt("");
       setMessages(old => [...old, {
         role: "assistant",
-        text: data.engine === "ai" ? "Your AI-generated draft has been validated and saved. Review the information and preview before sharing." : site ? "Your template changes have been saved. Review the preview." : "Your website draft is ready and saved. In template mode, you can change colors, themes and layout."
+        text: data.engine === "ai" ? "Your AI-generated draft has been validated and saved. Review the information and preview before sharing." : site ? "Your template changes have been saved. Review the preview." : "Your website draft is ready and saved. Review sample copy, then customize the design, pages and brand."
       }]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Generation failed. Please try again.");
@@ -112,12 +121,12 @@ export function Builder({ userEmail, initialProject, initialSite, aiMode = false
       <div className="sf-studio-layout">
         <section className="sf-chat" aria-label="Design assistant">
           <div className="sf-chat-header"><span className="sf-chat-symbol"><Sparkles size={19} /></span><div><h1>Forge Studio</h1><p>{aiMode ? "AI design assistant" : "Template assistant"}</p></div><span className="sf-mode">{aiMode ? "Metered beta" : "Template"}</span></div>
-          <div className="sf-editor-tabs" aria-label="Studio modes">{(["chat","plan","visual","brand","inspect"] as const).map(m=><button type="button" key={m} aria-pressed={mode===m} disabled={busy||(m!=="chat"&&m!=="plan"&&!site)} onClick={()=>{setMode(m);setSectionIndex(0);}}>{({chat:"Forge",plan:"Plan",visual:"Edit",brand:"Brand",inspect:"Inspect"})[m]}</button>)}</div>
+          <div className="sf-editor-tabs" aria-label="Studio modes">{(["chat","plan","visual","brand","inspect","history"] as const).map(m=><button type="button" key={m} aria-pressed={mode===m} disabled={busy||(m!=="chat"&&m!=="plan"&&!site)} onClick={()=>{setMode(m);setSectionIndex(0);}}>{({chat:"Forge",plan:"Plan",visual:"Edit",brand:"Brand",inspect:"Inspect",history:"History"})[m]}</button>)}</div>
           <CreditBalance refresh={creditRefresh} compact/>
-          {mode==="plan"?<WebsiteBrief business={business} onApply={(name,brief)=>{setBusiness(name);setPrompt(brief);setMode("chat");}}/>:mode!=="chat"&&site?<>{mode==="visual"&&<div className="sf-language-editor"><label>Primary language <select value={site.language||"en"} disabled={!!site.translation} onChange={e=>changeSite({...site,language:e.target.value as "en"|"fr"})}><option value="en">English</option><option value="fr">Français</option></select></label>{!site.translation?<button type="button" className="sf-button sf-secondary" onClick={()=>{changeSite(addAlternate(site));setAlternate(true);setSectionIndex(0);}}>Add alternate language draft</button>:<><div className="sf-editor-row"><button type="button" className="sf-button sf-secondary" aria-pressed={!alternate} onClick={()=>{setAlternate(false);setSectionIndex(0);}}>Primary</button><button type="button" className="sf-button sf-secondary" aria-pressed={alternate} onClick={()=>{setAlternate(true);setSectionIndex(0);}}>{site.translation.language==="fr"?"French draft":"English draft"}</button></div><label className="sf-editor-checkbox"><input type="checkbox" checked={site.translation.enabled} onChange={e=>changeSite({...site,translation:{...site.translation!,enabled:e.target.checked}})}/> Alternate copy reviewed; show language selector publicly</label><small>Translate the alternate copy manually; automatic translation is not active.</small></>}</div>}
+          {mode==="plan"?<WebsiteBrief business={business} onApply={(name,brief)=>{setBusiness(name);setPrompt(brief);setMode("chat");}}/>:mode==="history"?<DraftHistory versions={versions} disabled={busy} onRestore={restore} error={historyError}/>:mode!=="chat"&&site?<>{mode==="visual"&&<div className="sf-language-editor"><label>Primary language <select value={site.language||"en"} disabled={!!site.translation} onChange={e=>changeSite({...site,language:e.target.value as "en"|"fr"})}><option value="en">English</option><option value="fr">Français</option></select></label>{!site.translation?<button type="button" className="sf-button sf-secondary" onClick={()=>{changeSite(addAlternate(site));setAlternate(true);setSectionIndex(0);}}>Add alternate language draft</button>:<><div className="sf-editor-row"><button type="button" className="sf-button sf-secondary" aria-pressed={!alternate} onClick={()=>{setAlternate(false);setSectionIndex(0);}}>Primary</button><button type="button" className="sf-button sf-secondary" aria-pressed={alternate} onClick={()=>{setAlternate(true);setSectionIndex(0);}}>{site.translation.language==="fr"?"French draft":"English draft"}</button></div><label className="sf-editor-checkbox"><input type="checkbox" checked={site.translation.enabled} onChange={e=>changeSite({...site,translation:{...site.translation!,enabled:e.target.checked}})}/> Alternate copy reviewed; show language selector publicly</label><small>Translate the alternate copy manually; automatic translation is not active.</small></>}</div>}
           <VisualEditor site={languageSite(site,alternate&&mode==="visual")} index={sectionIndex} setIndex={setSectionIndex} onChange={updated=>changeSite(alternate&&mode==="visual"?updateAlternate(site,updated):updated)} onSave={saveDraft} busy={busy} dirty={dirty||!projectId} mode={mode}/>{error&&<p className="sf-error" role="alert">{error}</p>}</>:<>
           <div ref={log} className="sf-chat-log" role="log" aria-live="polite">
-            <div className="sf-chat-intro"><div className="sf-icon-tile"><Sparkles size={23} /></div><h2>{unsavedTemplate ? "Make this design yours." : site ? "Make it your own." : "What will you create?"}</h2><p>{unsavedTemplate ? "Name your project, then save the selected design. You can request supported color or theme changes." : site ? (aiMode ? "Describe the changes you want to make to your site." : "Try a different color, layout, or light and dark themes.") : "Describe your business, or start with an idea below."}</p></div>
+            <div className="sf-chat-intro"><div className="sf-icon-tile"><Sparkles size={23} /></div><h2>{unsavedTemplate ? "Make this design yours." : site ? "Make it your own." : "What will you create?"}</h2><p>{unsavedTemplate ? "Name your project, then save the selected design. You can request supported color or theme changes." : site ? (aiMode ? "Describe the changes you want to make to your site." : "Try a different color, layout, or light and dark themes.") : "Describe your business, or start with an idea below. For specific content, add separate lines starting with Business:, Headline:, Services: or About:."}</p></div>
             {messages.map((message, index) => <div className={`sf-message sf-message-${message.role}`} key={index}><span>{message.role === "user" ? "You" : "Forge Studio"}</span><p>{message.text}</p></div>)}
             {busy && <div className="sf-message sf-message-assistant"><span>Forge Studio</span><p className="sf-working"><LoaderCircle size={15} className="sf-spin" /> Updating your draft…</p></div>}
           </div>
@@ -130,13 +139,13 @@ export function Builder({ userEmail, initialProject, initialSite, aiMode = false
               <div className="sf-composer-bottom"><span>{prompt.length}/4000</span><button type="submit" className="sf-send" disabled={busy || dirty || prompt.trim().length < 8} aria-label={unsavedTemplate ? "Save template" : site ? "Apply changes" : "Generate website"}>{busy ? <LoaderCircle size={20} className="sf-spin" /> : <ArrowUp size={21} />}</button></div>
             </div>
             {dirty&&<p className="sf-muted">Save manual changes before requesting a generation.</p>}{error && <p role="alert" className="sf-error">{error}</p>}
-            <p className="sf-demo-note">{aiMode ? "Metered beta · request limits apply. Review generated content." : "Template mode · no AI charges. Sample content, color and layout controls."}</p>
+            <p className="sf-demo-note">{aiMode ? "Metered beta · request limits apply. Review generated content." : "Template mode · no AI charges. Structured templates, design styles and layout controls."}</p>
           </form></>}
         </section>
         <section className="sf-preview-panel" aria-label="Live website preview">
-          <div className="sf-preview-toolbar"><div className="sf-preview-name"><Globe size={16} /><strong>Live preview</strong></div><div className="sf-device-switch" aria-label="Preview screen size"><button type="button" aria-label="Desktop preview" aria-pressed={!mobile} onClick={() => setMobile(false)}><Monitor size={17} /></button><button type="button" aria-label="Mobile preview" aria-pressed={mobile} onClick={() => setMobile(true)}><Smartphone size={17} /></button></div><span className="sf-save-status">{dirty?"Unsaved":projectId ? <><CheckCircle2 size={15} /> Saved</> : "Draft preview"}</span></div>
+          <div className="sf-preview-toolbar"><div className="sf-preview-name"><Globe size={16} /><strong>Live preview</strong></div><div className="sf-device-switch" aria-label="Preview screen size"><button type="button" aria-label="Desktop preview" aria-pressed={device==="desktop"} onClick={() => setDevice("desktop")}><Monitor size={17} /></button><button type="button" aria-label="Tablet preview" aria-pressed={device==="tablet"} onClick={()=>setDevice("tablet")}><Tablet size={17}/></button><button type="button" aria-label="Mobile preview" aria-pressed={device==="mobile"} onClick={() => setDevice("mobile")}><Smartphone size={17} /></button></div><span className="sf-save-status">{dirty?"Unsaved":projectId ? <><CheckCircle2 size={15} /> Saved</> : "Draft preview"}</span></div>
           <div className="sf-preview-canvas">
-            {site ? <div className={`sf-site-frame ${mobile ? "mobile" : ""} ${mode==="visual"?"sf-editor-preview":""}`} onClick={e=>{if(mode!=="visual")return;const target=e.target as HTMLElement;if(target.closest("a,button"))return;const node=target.closest('[id^="website-section-"]');if(node){const i=Number(node.id.replace("website-section-",""));if(Number.isInteger(i)&&i>=0&&i<languageSite(site,alternate&&mode==="visual").sections.length)setSectionIndex(i);}}}><SiteRenderer site={languageSite(site,alternate&&mode==="visual")} /></div> : <div className="sf-preview-empty"><div className="sf-preview-illustration" aria-hidden="true"><div className="sf-preview-sketch"><div /><div /><div /></div><Sparkles size={26} /></div><h2>Your vision starts here.</h2><p>Your website will appear in this preview when you create your first draft.</p></div>}
+            {site ? <div className={`sf-site-frame ${device} ${mode==="visual"?"sf-editor-preview":""}`} onClick={e=>{if(mode!=="visual")return;const target=e.target as HTMLElement;if(target.closest("a,button"))return;const node=target.closest('[id^="website-section-"]');if(node){const i=Number(node.id.replace("website-section-",""));if(Number.isInteger(i)&&i>=0&&i<languageSite(site,alternate&&mode==="visual").sections.length)setSectionIndex(i);}}}><SiteRenderer site={languageSite(site,alternate&&mode==="visual")} focusIndex={mode==="visual"?sectionIndex:undefined} onNavigate={p=>{if(mode==="visual"){const index=languageSite(site,alternate).sections.findIndex(s=>pageOf(s)===p);if(index>=0)setSectionIndex(index);}}}/></div> : <div className="sf-preview-empty"><div className="sf-preview-illustration" aria-hidden="true"><div className="sf-preview-sketch"><div /><div /><div /></div><Sparkles size={26} /></div><h2>Your vision starts here.</h2><p>Your website will appear in this preview when you create your first draft.</p></div>}
           </div>
         </section>
       </div>

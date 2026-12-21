@@ -1,6 +1,7 @@
 import type {SiteDocument} from "./types";
 import {siteSchema} from "./site-schema";
 import {languageSite} from "./languages";
+import {sectionTarget} from "./site-navigation";
 
 const esc=(value:string|undefined)=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
 const para=(value:string|undefined)=>value?"<p>"+esc(value)+"</p>":"";
@@ -8,12 +9,10 @@ const para=(value:string|undefined)=>value?"<p>"+esc(value)+"</p>":"";
 export function staticExport(input:SiteDocument,alternate=false){
  const site=languageSite(siteSchema.parse(input),alternate);
  const t=site.theme;
- const contact=site.sections.findIndex(s=>s.type==="contact");
- const fallback=site.sections.findIndex(s=>s.type==="services"||s.type==="features");
- const target=contact>=0?contact:fallback;
  const nav=site.sections.map((s,i)=>["about","services","contact","features"].includes(s.type)?'<a href="#section-'+i+'">'+esc(s.title||s.type)+'</a>':"").join("");
  const sections=site.sections.map((s,i)=>{
  const heading=s.type==="hero"?"h1":"h2";
+ const target=sectionTarget(site,s);
  const button=s.buttonText?(target>=0?'<a class="button" href="#section-'+target+'">'+esc(s.buttonText)+"</a>":'<span class="button">'+esc(s.buttonText)+"</span>"):"";
  return '<section id="section-'+i+'" class="'+esc(s.type)+'">'+(s.eyebrow?'<div class="eyebrow">'+esc(s.eyebrow)+'</div>':"")+(s.title?"<"+heading+">"+esc(s.title)+"</"+heading+">":"")+para(s.subtitle)+para(s.body)+button+(s.items?.length?'<div class="items">'+s.items.map(item=>'<article><h3>'+esc(item.title)+'</h3>'+para(item.description)+'</article>').join("")+"</div>":"")+'</section>';
  }).join("");

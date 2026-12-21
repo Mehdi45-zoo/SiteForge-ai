@@ -14,9 +14,9 @@ export async function generateMetadata({params}:{params:Promise<{slug:string}>})
  const site=await load((await params).slug);
  return site?{title:site.siteName,description:site.description,robots:{index:false,follow:true}}:{title:"Website unavailable",robots:{index:false,follow:false}};
 }
-export default async function PublicSite({params}:{params:Promise<{slug:string}>}){
+export default async function PublicSite({params,searchParams}:{params:Promise<{slug:string}>;searchParams:Promise<{page?:string}>}){
  const slug=(await params).slug;const site=await load(slug);if(!site)notFound();
  const supabase=await createClient();
  await supabase.rpc("siteforge_record_load",{p_slug:slug});
- return <SiteRenderer site={site} publicSlug={slug}/>;
+ return <SiteRenderer site={site} publicSlug={slug} standalone pageParam={(await searchParams).page}/>;
 }
