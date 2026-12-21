@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, FolderOpen, Globe, Home, LayoutTemplate, BarChart3, CreditCard, Inbox, LogOut, Plus, Sparkles } from "lucide-react";
+import { ArrowUpRight, FolderOpen, Globe, Home, BarChart3, CreditCard, Inbox, LogOut, Plus, Sparkles } from "lucide-react";
 import { requireUser } from "@/lib/require-user";
 import { siteSchema } from "@/lib/site-schema";
 import { Wordmark } from "@/components/wordmark";
@@ -20,7 +20,6 @@ export default async function Dashboard() {
           <Link href="/dashboard" className="sf-side-link active" aria-current="page"><Home size={18} /> Overview</Link>
           <a href="#projects" className="sf-side-link"><FolderOpen size={18} /> My projects</a>
           <Link href="/builder" className="sf-side-link"><Plus size={18} /> New website</Link>
-          <Link href="/#explore" className="sf-side-link"><LayoutTemplate size={18} /> Design inspiration</Link>
           <Link href="/usage" className="sf-side-link"><BarChart3 size={18} /> Usage</Link>
           <Link href="/pricing" className="sf-side-link"><CreditCard size={18} /> Pricing &amp; plans</Link>
           <Link href="/inquiries" className="sf-side-link"><Inbox size={18}/> Inquiry inbox</Link>
