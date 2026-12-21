@@ -26,3 +26,11 @@ Official reference starting points (review with qualified counsel):
 - Quebec CAI incident response: https://www.cai.gouv.qc.ca/protection-renseignements-personnels/information-entreprises-privees/incidents-confidentialite-mesures-securite-entreprises
 - Quebec OPC distance contracts: https://www.opc.gouv.qc.ca/commercant/pratique-commerce/contrats-distance/contenu
 - Canada OPC AI principles: https://www.priv.gc.ca/fr/sujets-lies-a-la-protection-de-la-vie-privee/technologie/intelligence-artificielle/gd_principes_ia/
+
+
+## Verified database migration and review deployment
+- Applied the authorized migration `20261221223217_siteforge_v20_v21_trust_and_domains` on 2026-12-21. Supabase migration history confirms success; do not run this migration again on that database. SQL is archived under the exact migration version.
+- The V20 and V21 rollback-only integration tests passed against the real database. The V20 test's unpublish operation and visibility check now use separate statements because the STABLE visibility function's snapshot within the same statement can precede the mutation. No application behavior was changed by this test fix.
+- All four existing projects were retained; the four new tables have RLS enabled, no anonymous SELECT, and no direct authenticated INSERT/UPDATE/DELETE. Only the relevant owner-scoped tables allow authenticated SELECT. Synthetic fixture rows and temporary changes rolled back. Database readiness returned true.
+- Vercel confirmed a successful build/deployment of the V21 review commit. The stable branch and production alias were not promoted; authenticated browser acceptance remains pending.
+- Supabase Security Advisor still flags callable SECURITY DEFINER RPCs (intentional public/authenticated entrypoints; review their authorization and abuse boundaries before general release), and disabled leaked-password protection (operator review required). Two deny-by-default internal tables have RLS with no policies and no direct client table grants. These checks are not a complete security audit.

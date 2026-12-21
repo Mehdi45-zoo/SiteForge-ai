@@ -91,7 +91,8 @@ begin
   update public.site_inquiries set status='reviewed' where project_id=pid;
   if (select count(*) from public.site_inquiries where project_id=pid and status='reviewed')<>20 then raise exception 'Inbox review failed'; end if;
   if not public.siteforge_remove_domain_request(pid) then raise exception 'Owner request removal failed'; end if;
-  if not public.siteforge_unpublish(pid) or public.siteforge_get_public(slug) is not null then raise exception 'Unpublish failed'; end if;
+  if public.siteforge_unpublish(pid) is distinct from true then raise exception 'Unpublish mutation failed'; end if;
+  if public.siteforge_get_public(slug) is not null then raise exception 'Unpublished site still visible'; end if;
   if public.siteforge_submit_inquiry(slug,'Synthetic Test','fixture@example.invalid','Unpublished fixture inquiry') then raise exception 'Unpublished inquiry accepted'; end if;
   execute 'reset role';
   raise exception using errcode='PZ020',message='Rollback isolated fixture';
