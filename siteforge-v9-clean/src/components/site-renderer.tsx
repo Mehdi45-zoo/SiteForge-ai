@@ -43,5 +43,6 @@ export function SiteRenderer({site,publicSlug,pageParam,standalone=false,focusIn
   {site.translation?.enabled&&<div className="sf-site-language" style={{background:site.theme.background,color:site.theme.text}} aria-label="Website language"><button type="button" aria-pressed={!alternate} onClick={()=>setAlternate(false)}>{site.language==="fr"?"FR":"EN"}</button><button type="button" aria-pressed={alternate} onClick={()=>setAlternate(true)}>{site.translation.language==="fr"?"FR":"EN"}</button></div>}
   <RenderContent site={active} page={page} onPage={standalone?undefined:changePage} focusIndex={focusIndex}/>
   {site.contactForm&&(!paged||page==="contact")&&<div style={{background:active.theme.background,color:active.theme.text,"--sf-form-primary":active.theme.primary} as React.CSSProperties}><PublicInquiry slug={publicSlug} language={active.language||"en"}/></div>}
+  {publicSlug&&<footer className="sf-public-safety" lang="en"><Link href={"/report?slug="+encodeURIComponent(publicSlug)}>Report website</Link><Link href="/privacy">Platform privacy</Link></footer>}
  </div>;
 }

@@ -1,3 +1,4 @@
+import { requireDurableLimit } from "@/lib/durable-limit";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -15,6 +16,7 @@ export async function POST(request:Request){
   const supabase=await createClient();const {data:{user}}=await supabase.auth.getUser();
   if(!user)return NextResponse.json({error:"Log in required."},{status:401});
   limitBurst("projects:"+user.id);
+    await requireDurableLimit(supabase,"manage");
   const v=parsed.data;
   const {data:project,error}=await supabase.from("projects").select("id,name,site_data,updated_at").eq("id",v.projectId).eq("user_id",user.id).single();
   if(error||!project)return NextResponse.json({error:"Project not found."},{status:404});

@@ -16,10 +16,12 @@ export function AuthScreen({ mode, intent }: { mode: "login" | "signup"; intent:
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    if (signup && (!acknowledged || password.length < 12 || new TextEncoder().encode(password).length > 72)) { setError("Use a password of at least 12 characters (up to 72 UTF-8 bytes) and review the beta notice."); return; }
     setBusy(true);
     setError("");
     try {
@@ -69,12 +71,13 @@ export function AuthScreen({ mode, intent }: { mode: "login" | "signup"; intent:
                 <input id="auth-email" className="sf-input" autoComplete="email" type="email" placeholder="you@example.com" required value={email} onChange={e => setEmail(e.target.value)} />
                 <label htmlFor="auth-password">Password</label>
                 <div className="sf-password">
-                  <input id="auth-password" className="sf-input" autoComplete={signup ? "new-password" : "current-password"} type={visible ? "text" : "password"} minLength={signup ? 8 : undefined} placeholder={signup ? "At least 8 characters" : "Enter your password"} required value={password} onChange={e => setPassword(e.target.value)} />
+                  <input id="auth-password" className="sf-input" autoComplete={signup ? "new-password" : "current-password"} type={visible ? "text" : "password"} minLength={signup ? 12 : undefined} maxLength={signup ? 72 : undefined} placeholder={signup ? "At least 12 characters" : "Enter your password"} required value={password} onChange={e => setPassword(e.target.value)} />
                   <button type="button" aria-label={visible ? "Hide password" : "Show password"} onClick={() => setVisible(v => !v)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button>
                 </div>
+                {signup&&<label className="sf-legal-check"><input type="checkbox" required checked={acknowledged} onChange={e=>setAcknowledged(e.target.checked)}/> <span>I understand this is a limited beta and have reviewed the <Link href="/privacy" target="_blank" rel="noreferrer">privacy notice</Link> and <Link href="/terms" target="_blank" rel="noreferrer">beta terms</Link>.</span></label> }
                 {!signup&&<Link className="sf-subtle-link sf-password-help" href="/forgot-password">Forgot password?</Link>}
                 {error && <p className="sf-error" role="alert">{error}</p>}
-                <button className="sf-button sf-primary sf-auth-submit" disabled={busy} type="submit">
+                <button className="sf-button sf-primary sf-auth-submit" disabled={busy||(signup&&!acknowledged)} type="submit">
                   {busy ? <LoaderCircle className="sf-spin" size={17} /> : null}
                   {busy ? (signup ? "Creating account…" : "Logging in…") : (signup ? "Create account" : "Log in")}
                   {!busy && <ArrowRight size={17} />}
@@ -87,7 +90,7 @@ export function AuthScreen({ mode, intent }: { mode: "login" | "signup"; intent:
             </>
           )}
         </div>
-        <footer className="sf-auth-footer">© {new Date().getFullYear()} SiteForge AI</footer>
+        <footer className="sf-auth-footer">© {new Date().getFullYear()} SiteForge AI · <Link href="/privacy">Privacy</Link> · <Link href="/trust">Trust center</Link></footer>
       </div>
       <aside className="sf-auth-art" aria-hidden="true">
         <div className="sf-auth-art-inner">

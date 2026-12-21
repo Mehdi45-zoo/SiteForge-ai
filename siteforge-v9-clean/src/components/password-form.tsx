@@ -8,7 +8,7 @@ export function PasswordForm({mode}:{mode:"request"|"update"}){
  async function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();if(busy)return;setBusy(true);setMessage("");setError("");
   try{const supabase=createClient();
    if(mode==="request"){await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin+"/auth/callback?recovery=1"});setMessage("If this address has an account, a recovery message may arrive. Check your inbox and spam folder. Open the link in the same browser.");}
-   else{if(password!==confirm||password.length<12||password.length>72){setError("Enter matching passwords of 12–72 characters.");return;}const {error:failure}=await supabase.auth.updateUser({password});if(failure)throw new Error("Unable to change password. You may need to request a new recovery link.");setPassword("");setConfirm("");setMessage("Password updated.");}
+   else{if(password!==confirm||password.length<12||new TextEncoder().encode(password).length>72){setError("Use matching passwords of at least 12 characters, up to 72 UTF-8 bytes.");return;}const {error:failure}=await supabase.auth.updateUser({password});if(failure)throw new Error("Unable to change password. You may need to request a new recovery link.");setPassword("");setConfirm("");setMessage("Password updated.");}
   }catch{setError("Unable to complete the request. Please try again later.");}finally{setBusy(false);}
  }
  return <form className="sf-auth-form" onSubmit={submit}>

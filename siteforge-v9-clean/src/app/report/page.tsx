@@ -1,0 +1,6 @@
+import { LegalShell } from "@/components/legal-shell";
+import { ReportForm } from "@/components/report-form";
+import { privacyContact } from "@/lib/trust";
+export const metadata={title:"Report a website — SiteForge AI"};
+export const dynamic="force-dynamic";
+export default async function Report({searchParams}:{searchParams:Promise<{slug?:string}>}){const {slug}=await searchParams;const contact=privacyContact();return <LegalShell title="Report a website." nav="/report"><section className="sf-simple-card"><h2>Flag a public website</h2><p className="sf-muted">Choose a category for a live SiteForge publication. No reporter contact information or free-form evidence is requested. Reports are subject to rate limits and manual review; a report does not guarantee removal. This beta reporting mechanism is not an emergency or formal legal-notice service.</p><ReportForm initialSlug={typeof slug==="string"?slug.slice(0,60):""}/></section><section className="sf-simple-card"><h2>Privacy or formal notices</h2>{contact?<p>For matters requiring a response, contact <a href={"mailto:"+contact}>{contact}</a>.</p>:<p>A verified contact for formal requests is not configured. This must be addressed before general public launch.</p>}</section></LegalShell>;}

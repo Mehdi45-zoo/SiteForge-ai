@@ -1,3 +1,4 @@
+import { requireDurableLimit } from "@/lib/durable-limit";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { siteSchema } from "@/lib/site-schema";
@@ -22,6 +23,7 @@ export async function POST(request:Request) {
     const {data:{user}}=await supabase.auth.getUser();
     if(!user)return NextResponse.json({error:"Sign in to create a website."},{status:401});
     limitBurst("generate:"+user.id,15);
+    await requireDurableLimit(supabase,"generate");
     const body=await readJson(request);
     const parsed=inputSchema.safeParse(body);
     if(!parsed.success)return NextResponse.json({error:"Please provide a detailed description within the supported size limits."},{status:400});

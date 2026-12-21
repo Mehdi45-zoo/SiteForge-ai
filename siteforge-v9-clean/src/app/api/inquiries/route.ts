@@ -1,3 +1,4 @@
+import { requireDurableLimit } from "@/lib/durable-limit";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { z } from "zod";
@@ -22,6 +23,7 @@ export async function PATCH(request:Request){
   const parsed=change.safeParse(await readJson(request,2000));if(!parsed.success)return NextResponse.json({error:"Invalid inquiry."},{status:400});
   const {id,status}=parsed.data;
   limitBurst("inbox:"+user.id,45);
+    await requireDurableLimit(supabase,"inbox");
   const result=status==="delete"?await supabase.from("site_inquiries").delete().eq("id",id).eq("owner_id",user.id).select("id").single():await supabase.from("site_inquiries").update({status}).eq("id",id).eq("owner_id",user.id).select("id").single();
   if(result.error||!result.data)return NextResponse.json({error:"Inquiry not found."},{status:404});
   return NextResponse.json({ok:true});

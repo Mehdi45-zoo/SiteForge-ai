@@ -1,0 +1,6 @@
+# SiteForge V18–V20 — domain groundwork and operational protections
+- Verified public pricing on V17 preview, including Lite (25) + 50 additional = 75 monthly credits and CAD 11.98/month; proposed amounts only. Full authenticated browser acceptance pending.
+- V19: owner-only persisted domain requests, unique per project, rotating TXT proof token on domain change; same domain preserves token. Optional DNS TXT match only; no domain claims, registration, provider assignment, routing or TLS. Existing SiteForge address remains live.
+- V20: atomic database-backed per-account per-action API limits, private draft backups (3 MB export cap; individual project exports available), minimal anonymous readiness endpoint. No website-count cap or AI credit change. Existing RLS remains. These limits cover application routes, not every possible direct provider API request; review those separately.
+- Old public production alias and latest branch preview are different. Preview: https://siteforge-ai-git-siteforge-v2-small9.vercel.app/ . Do not promote or change production root/branch/domain before acceptance and approval.
+- Managed restore, external monitoring, uptime alerts, custom-domain hosting and live paid services remain pending. Request limits and backup exports do not substitute for provider monitoring or disaster recovery.

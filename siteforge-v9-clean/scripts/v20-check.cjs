@@ -1,0 +1,28 @@
+const ts=require('typescript'),fs=require('node:fs'),path=require('node:path'),Module=require('node:module'),assert=require('node:assert/strict');
+require.extensions['.ts']=(module,file)=>module._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,file);
+const load=Module._load;
+let rate={data:true,error:null},user={id:'owner'},projects=[{id:'aec12345-1111-4111-8111-111111111111',name:'Draft',site_data:{siteName:'Draft'},created_at:'2026-12-21',updated_at:'2026-12-21',user_id:'owner'},{id:'aec12345-2222-4222-8222-222222222222',name:'Other',site_data:{siteName:'Other'},user_id:'other'}];
+let calls=[];
+const fake={auth:{getUser:async()=>({data:{user}})},rpc:async(name,args)=>{calls.push([name,args]);return rate;},from(table){assert.equal(table,'projects');let filters=[],fields='',after='',take=25;const q={select(v){fields=v;return q},eq(k,v){filters.push([k,v]);return q},order(){return q},limit(v){take=v;return q},gt(k,v){assert.equal(k,'id');after=v;return q},then(resolve){const rows=projects.filter(p=>p.id>after&&filters.every(([k,v])=>p[k]===v)).slice(0,take).map(p=>Object.fromEntries(fields.split(',').map(k=>[k,p[k]])));return Promise.resolve({data:rows,error:null}).then(resolve)}};return q;}};
+Module._load=function(name,parent,main){if(name==='@/lib/supabase/server')return {createClient:async()=>fake};if(name.startsWith('@/'))return load(path.join(__dirname,'../src',name.slice(2))+'.ts',parent,main);return load(name,parent,main);};
+const {domainHostname,proofName,proofValue,matchesProof}=require('../src/lib/domain-request.ts');
+const {requireDurableLimit}=require('../src/lib/durable-limit.ts');
+const {POST:backup}=require('../src/app/api/projects/backup/route.ts');
+const req=(body,origin='https://example.com')=>new Request('https://example.com/api/projects/backup',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin},body:JSON.stringify(body)});
+(async()=>{
+ assert.equal(domainHostname(' WWW.Example.COM. '),'www.example.com');
+ for(const bad of ['http://example.com','127.0.0.1','bad..com','-test.com','foo.vercel.app','vercel.app','localhost','abc.internal','a.onion','a.arpa','example.com/path','foo.test'])assert.equal(domainHostname(bad),null,bad);
+ const token='aec12345-1111-4111-8111-111111111111';assert.equal(proofName('example.com'),'_siteforge.example.com');assert.equal(proofValue(token),'siteforge-verify='+token);
+ assert.equal(matchesProof([['siteforge-verify=',token]],token),true);assert.equal(matchesProof([['not-siteforge-verify='+token]],token),false);
+ assert.equal(await requireDurableLimit(fake,'backup'),undefined);
+ rate={data:false,error:null};await assert.rejects(requireDurableLimit(fake,'backup'),e=>e.status===429);
+ rate={data:null,error:{code:'PGRST202'}};await assert.rejects(requireDurableLimit(fake,'backup'),e=>e.status===503);
+ rate={data:true,error:null};
+ const result=await backup(req({}));assert.equal(result.status,200);assert.equal(result.headers.get('Cache-Control'),'private, no-store');const body=await result.json();
+ assert.equal(body.format,'siteforge-draft-backup');assert.equal(body.projects.length,1);assert.equal(body.projects[0].name,'Draft');assert.equal(body.projects[0].user_id,undefined);
+ assert.equal((await backup(req({projectId:projects[1].id}))).status,404);
+ assert.equal((await backup(req({},'https://elsewhere.com'))).status,403);
+ rate={data:false,error:null};assert.equal((await backup(req({}))).status,429);
+ user=null;assert.equal((await backup(req({}))).status,401);
+ console.log('V20 checks passed: hostname normalization, DNS TXT exact match, durable limiter failure/ceiling, authenticated owner-only backup, cross-origin rejection and no account identifier in export.');
+})().catch(e=>{console.error(e);process.exitCode=1;});

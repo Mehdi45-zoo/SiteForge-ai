@@ -18,7 +18,7 @@ function query(){let filters=[],updates=null,insert=null;const result=()=>{
  };
  return {select(){return this;},eq(k,v){filters.push([k,v]);return this;},update(v){updates=v;return this;},insert(v){insert=v;return this;},single:async()=>result(),maybeSingle:async()=>result()};
 }
-const fake={auth:{getUser:async()=>({data:{user}})},from:()=>query(),rpc:async(name,args)=>{rpcs.push([name,args]);return name==='siteforge_publish_reviewed'&&missingReviewRpc?{error:{code:'PGRST202'},data:null}:{error:null,data:{slug:'northstar',is_live:true}};}};
+const fake={auth:{getUser:async()=>({data:{user}})},from:()=>query(),rpc:async(name,args)=>{if(name==="siteforge_take_rate_limit")return {data:true,error:null};rpcs.push([name,args]);return name==='siteforge_publish_reviewed'&&missingReviewRpc?{error:{code:'PGRST202'},data:null}:{error:null,data:{slug:'northstar',is_live:true}};}};
 const load=Module._load;
 Module._load=function(name,parent,main){
  if(name==='@/lib/supabase/server')return {createClient:async()=>fake};
