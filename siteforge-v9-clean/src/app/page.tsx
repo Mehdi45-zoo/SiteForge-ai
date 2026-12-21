@@ -261,7 +261,7 @@ export default function Home() {
         </span>
 
         <Link href="/login">Log in</Link>
-      </footer>
+      <div className="sf-home-resources"><Link href="/help">Help &amp; privacy</Link><Link href="/beta-status">Beta status</Link></div></footer>
 
       <style>{`
         .forge-home {

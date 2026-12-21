@@ -4,6 +4,7 @@ import type { SiteDocument,SiteSection } from "@/lib/types";
 import { templates } from "@/lib/templates";
 import { inspect } from "@/lib/website-inspector";
 import { reorderLinks,sectionTarget,sectionHref } from "@/lib/site-navigation";
+import { DesignDirections } from "./design-directions";
 const palettes=[
  {name:"Obsidian",theme:{primary:"#A78BFA",background:"#100D1D",text:"#F7F4FF",accent:"#D8B4FE"}},
  {name:"Editorial",theme:{primary:"#51493C",background:"#F6F2EB",text:"#292724",accent:"#BCAD94"}},
@@ -23,7 +24,7 @@ export function VisualEditor({site,index,setIndex,onChange,onSave,busy,dirty,mod
  const field=(label:string,value:string,onValue:(v:string)=>void,max:number,multiline=false)=><label className="sf-editor-field">{label}{multiline?<textarea className="sf-input" value={value} onChange={e=>onValue(e.target.value)} maxLength={max} rows={3}/>:<input className="sf-input" value={value} onChange={e=>onValue(e.target.value)} maxLength={max}/>}</label>;
  return <div className="sf-editor-body">
   {mode==="inspect"?<><h2>Website inspector</h2><p className="sf-muted">Review automated checks before publishing. These are basic checks, not a complete accessibility or SEO audit.</p>{inspect(site).map(c=><div key={c.name} className="sf-inspector-item">{c.ok?<CheckCircle2 size={17} className="sf-check-ok"/>:<AlertCircle size={17} className="sf-check-warn"/>}<div><strong>{c.name}</strong><p>{c.detail}</p></div></div>)}
-  </>:mode==="brand"?<><h2>Brand Studio</h2><p className="sf-muted">Choose a visual direction and personalize your identity without AI credits.</p><div className="sf-palette-grid">{palettes.map(p=><button key={p.name} type="button" onClick={()=>onChange({...site,theme:{...p.theme}})}><span className="sf-palette-swatches">{Object.values(p.theme).map((v,i)=><i key={i} style={{background:v}}/>)}</span>{p.name}</button>)}</div>
+  </>:mode==="brand"?<><h2>Brand Studio</h2><p className="sf-muted">Choose a visual direction and personalize your identity without AI credits.</p><h3>Complete design directions</h3><DesignDirections site={site} onChange={onChange}/><h3>Color palettes</h3><div className="sf-palette-grid">{palettes.map(p=><button key={p.name} type="button" onClick={()=>onChange({...site,theme:{...p.theme}})}><span className="sf-palette-swatches">{Object.values(p.theme).map((v,i)=><i key={i} style={{background:v}}/>)}</span>{p.name}</button>)}</div>
   {field("Business / site name",site.siteName,siteName=>onChange({...site,siteName}),80)}
   {field("Wordmark symbol (optional, up to 6 characters)",site.design?.brandMark||"",brandMark=>changeDesign({brandMark}),6)}
   <label className="sf-editor-field">Site navigation<select className="sf-input" value={site.design?.navigation||"single"} onChange={e=>changeDesign({navigation:e.target.value as "single"|"pages"})}><option value="single">Single scrolling page</option><option value="pages">Separate page views</option></select></label>

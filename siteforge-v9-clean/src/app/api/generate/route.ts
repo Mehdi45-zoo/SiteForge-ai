@@ -7,6 +7,7 @@ import { aiEnabled } from "@/lib/generation-config";
 import { buildProviderRequest, runProvider } from "@/lib/ai-engine";
 import { reserveUsage, finishUsage, linkUsage } from "@/lib/usage-server";
 import type { SiteDocument } from "@/lib/types";
+import { readJson,limitBurst,RequestProblem } from "@/lib/request-guard";
 
 export const maxDuration=60;
 const inputSchema=z.object({
@@ -18,10 +19,8 @@ export async function POST(request:Request) {
     const supabase=await createClient();
     const {data:{user}}=await supabase.auth.getUser();
     if(!user)return NextResponse.json({error:"Sign in to create a website."},{status:401});
-    const raw=await request.text();
-    if(new TextEncoder().encode(raw).length>60_000)return NextResponse.json({error:"The request is too large."},{status:413});
-    let body:unknown;
-    try {body=JSON.parse(raw);}catch{return NextResponse.json({error:"Invalid request."},{status:400});}
+    limitBurst("generate:"+user.id,15);
+    const body=await readJson(request);
     const parsed=inputSchema.safeParse(body);
     if(!parsed.success)return NextResponse.json({error:"Please provide a detailed description within the supported size limits."},{status:400});
     const {prompt,business,projectId}=parsed.data;
@@ -65,6 +64,7 @@ export async function POST(request:Request) {
     if(usageId)await linkUsage(usageId,result.data.id);
     return NextResponse.json({site,projectId:result.data.id,engine:useAi?"ai":"template"});
   }catch(err){
+    if(err instanceof RequestProblem)return NextResponse.json({error:err.message},{status:err.status});
     console.error("SiteForge generation error",err instanceof Error ? err.name:"Unknown");
     return NextResponse.json({error:"Website generation or saving failed. Please try again."},{status:500});
   }

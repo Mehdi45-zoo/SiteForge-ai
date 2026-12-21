@@ -72,6 +72,7 @@ export function AuthScreen({ mode, intent }: { mode: "login" | "signup"; intent:
                   <input id="auth-password" className="sf-input" autoComplete={signup ? "new-password" : "current-password"} type={visible ? "text" : "password"} minLength={signup ? 8 : undefined} placeholder={signup ? "At least 8 characters" : "Enter your password"} required value={password} onChange={e => setPassword(e.target.value)} />
                   <button type="button" aria-label={visible ? "Hide password" : "Show password"} onClick={() => setVisible(v => !v)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button>
                 </div>
+                {!signup&&<Link className="sf-subtle-link sf-password-help" href="/forgot-password">Forgot password?</Link>}
                 {error && <p className="sf-error" role="alert">{error}</p>}
                 <button className="sf-button sf-primary sf-auth-submit" disabled={busy} type="submit">
                   {busy ? <LoaderCircle className="sf-spin" size={17} /> : null}

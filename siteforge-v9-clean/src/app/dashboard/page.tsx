@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { ArrowUpRight, FolderOpen, Globe, Home, BarChart3, CreditCard, Inbox, LogOut, Plus, Sparkles } from "lucide-react";
+import { ArrowUpRight, FolderOpen, Home, BarChart3, CreditCard, Inbox, LogOut, Plus, Sparkles, Settings, CircleHelp } from "lucide-react";
 import { requireUser } from "@/lib/require-user";
-import { siteSchema } from "@/lib/site-schema";
+import { ProjectGrid } from "@/components/project-grid";
 import { Wordmark } from "@/components/wordmark";
 import { CreditBalance } from "@/components/credit-balance";
 import { aiEnabled } from "@/lib/generation-config";
@@ -12,6 +12,7 @@ export default async function Dashboard() {
     .select("id,name,created_at,updated_at,site_data")
     .eq("user_id", user.id).order("updated_at", { ascending: false });
 
+  const {data:publications}=await supabase.from("published_sites").select("project_id,slug,is_live,published_at").eq("owner_id",user.id);
   return (
     <main className="sf-app sf-dashboard">
       <aside className="sf-sidebar">
@@ -23,6 +24,8 @@ export default async function Dashboard() {
           <Link href="/usage" className="sf-side-link"><BarChart3 size={18} /> Usage</Link>
           <Link href="/pricing" className="sf-side-link"><CreditCard size={18} /> Pricing &amp; plans</Link>
           <Link href="/inquiries" className="sf-side-link"><Inbox size={18}/> Inquiry inbox</Link>
+          <Link href="/account" className="sf-side-link"><Settings size={18}/> Account settings</Link>
+          <Link href="/help" className="sf-side-link"><CircleHelp size={18}/> Help center</Link>
         </nav>
         <div className="sf-side-bottom">
           <div className="sf-plan-box">
@@ -48,25 +51,9 @@ export default async function Dashboard() {
         </section>
         <CreditBalance/>
         <section id="projects" className="sf-project-section">
-          <div className="sf-section-head"><h2>Saved websites</h2>{!error && <span className="sf-muted">{projects?.length || 0} projects</span>}</div>
+          <div className="sf-section-head"><h2>Saved websites</h2></div>
           {error ? <p className="sf-error" role="alert">Unable to load your projects. Refresh the page to retry.</p> : (
-          <div className="sf-project-grid">
-            <Link href="/builder" className="sf-project-add"><span className="sf-icon-tile"><Plus size={24} /></span><strong>New website</strong><span>Start with a description</span></Link>
-            {projects?.map(project => {
-              const parsed = siteSchema.safeParse(project.site_data);
-              const site = parsed.success ? parsed.data : null;
-              const hero = site?.sections.find(s => s.type === "hero");
-              return (
-                <Link key={project.id} href={`/builder/${project.id}`} className="sf-project-card">
-                  <div className="sf-project-image" style={{background: site?.theme.background || "#24222b", color: site?.theme.text || "#e4e4e7"}}>
-                    <div className="sf-mini-nav"><strong>{site?.siteName || project.name}</strong><Globe size={13} /></div>
-                    <div className="sf-mini-hero"><small style={{color: site?.theme.primary || "#a78bfa"}}>{site?.businessType || "Website draft"}</small><h3>{hero?.title || project.name}</h3>{hero?.subtitle && <p>{hero.subtitle}</p>}<span style={{background: site?.theme.primary || "#7c3aed"}} /></div>
-                  </div>
-                  <div className="sf-project-info"><div><h3>{project.name}</h3><p>Draft · {new Date(project.updated_at).toLocaleDateString("en-CA")}</p></div><ArrowUpRight size={18} /></div>
-                </Link>
-              );
-            })}
-          </div>)}
+          <ProjectGrid initialProjects={projects||[]} publications={publications||[]}/>)}
         </section>
       </div>
     </main>
