@@ -3,6 +3,7 @@ import type { SiteDocument, SiteSection, TemplateId } from "./types";
 import { siteSchema } from "./site-schema";
 import { applyDirection } from "./design-directions";
 import { reorderLinks } from "./site-navigation";
+import { insertBlock,type BlockId } from "./studio-tools";
 
 type Input = { prompt: string; business?: string; existingSite?: SiteDocument | null; projectId?: string };
 type Theme = SiteDocument["theme"];
@@ -85,6 +86,16 @@ export function localGenerate(input:Input):SiteDocument{
   ];
   site={siteName:name,businessType:profile.type,description:(briefField(input.prompt,"Description")||`${name} — ${profile.subtitle}`).slice(0,500),theme:{...selectedTheme},design:{layout:layout||(chosen==="editorial"?"editorial":"split"),typography:chosen==="editorial"?"serif":"modern",visual:visuals,style:chosen,navigation:pages?"pages":"single",spacing:chosen==="editorial"?"airy":"balanced"},sections};
  }
+ const requestedBlocks: [RegExp,BlockId][]=[
+  [/\b(?:add|include|create) (?:a |an )?(?:faq|frequently asked questions)\b/,"faq"],
+  [/\b(?:add|include|create) (?:a |an )?(?:process|how it works)\b/,"process"],
+  [/\b(?:add|include|create) (?:a |an )?(?:showcase|project showcase)\b/,"showcase"]
+ ];
+ for(const [pattern,id] of requestedBlocks){if(pattern.test(text)){const block=insertBlock(site,id);if(block)site=block.site;}}
+ const spacing=/\b(?:make|use|set) (?:the (?:site|design|spacing) )?(?:more )?(?:compact|dense)\b/.test(text)?"compact":/\b(?:make|use|set) (?:the (?:site|design|spacing) )?(?:more )?(?:spacious|airy)\b/.test(text)?"airy":undefined;
+ if(spacing)site.design={layout:"split",typography:"modern",visual:site.templateId||"none",...site.design,spacing};
+ const serviceVariant=text.match(/\b(?:use|make|set) (?:the )?(?:service|services) (?:as |to )?(cards|list|spotlight)\b/)?.[1] as SiteSection["variant"];
+ if(serviceVariant)site.sections=site.sections.map(s=>s.type==="services"?{...s,variant:serviceVariant}:s);
  if(explicitColor||color&&(!input.existingSite||/color|colour|accent|primary|theme/.test(text)))site.theme.primary=explicitColor||color!;
  if(dark){site.theme.background="#111827";site.theme.text="#F8FAFC";}
  else if(light){site.theme.background="#FFFFFF";site.theme.text="#111827";}

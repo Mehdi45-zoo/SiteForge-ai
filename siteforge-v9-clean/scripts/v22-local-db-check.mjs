@@ -23,5 +23,6 @@ try{
  const hardening=fs.existsSync(path.join(root,pending))?pending:fs.readdirSync(path.join(root,'supabase/migrations')).filter(f=>f.endsWith('_siteforge_v22_security_hardening.sql')).map(f=>'supabase/migrations/'+f).at(-1);
  if(!hardening)throw new Error('V22 migration not found');
  for(const f of ['supabase/schema.sql','supabase/migrations/20261218_generation_usage.sql','supabase/migrations/20261218_v7_credits_publishing.sql','supabase/migrations/20261221081929_siteforge_v17_public_privacy_and_reviewed_publishing.sql','supabase/migrations/20261221223217_siteforge_v20_v21_trust_and_domains.sql',hardening,'scripts/v20-db-check.sql','scripts/v21-db-check.sql','scripts/v22-db-check.sql'])await run(f);
+ if(process.argv.includes('--v40'))for(const f of ['supabase/pending/v40_design_reviews.sql','scripts/v40-db-check.sql'])await run(f);
  console.log('ALL DATABASE CHECKS PASSED');
 }catch(e){console.error("Local database acceptance failed:",e.message);process.exitCode=1;}finally{await db.close();}

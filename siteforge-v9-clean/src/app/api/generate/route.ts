@@ -8,13 +8,14 @@ import { aiEnabled } from "@/lib/generation-config";
 import { buildProviderRequest, runProvider } from "@/lib/ai-engine";
 import { reserveUsage, finishUsage, linkUsage } from "@/lib/usage-server";
 import type { SiteDocument } from "@/lib/types";
+import { instructionHistorySchema } from "@/lib/generation-context";
 import { readJson,limitBurst,RequestProblem } from "@/lib/request-guard";
 
 import { revisionSchema,nextRevision,sameRevision,conflictMessage } from "@/lib/draft-revision";
 
 export const maxDuration=60;
 const inputSchema=z.object({
-  prompt:z.string().trim().min(8).max(4000),business:z.string().max(100).optional(),
+  history:instructionHistorySchema.optional(),prompt:z.string().trim().min(8).max(4000),business:z.string().max(100).optional(),
   projectId:z.string().uuid().optional().or(z.literal("")),existingSite:siteSchema.nullable().optional(),expectedUpdatedAt:revisionSchema.optional()
 });
 export async function POST(request:Request) {
@@ -44,7 +45,7 @@ export async function POST(request:Request) {
     const useAi=aiEnabled() && !(existingSite?.templateId && !projectId && prompt==="Save this template as my website.");
     if(useAi){
       let providerBody:string;
-      try {providerBody=buildProviderRequest({prompt,business,existingSite});}
+      try {providerBody=buildProviderRequest({prompt,business,existingSite,history:parsed.data.history});}
       catch{return NextResponse.json({error:"The draft is too large for AI generation."},{status:413});}
       try {usageId=await reserveUsage(user.id,projectId||undefined,existingSite?"edit":"create");}
       catch{return NextResponse.json({error:"Usage tracking is unavailable. No AI request was made."},{status:503});}
@@ -68,6 +69,7 @@ export async function POST(request:Request) {
         return NextResponse.json({error:"No supported changes were detected. Try a specific color, layout, headline, Services: or About: request, or edit the website directly.",code:"no_change"},{status:422});
       }
     }
+    if(existingSite?.translation?.enabled&&site.translation?.enabled&&(JSON.stringify(existingSite.sections)!==JSON.stringify(site.sections)||existingSite.siteName!==site.siteName||existingSite.description!==site.description||existingSite.businessType!==site.businessType))site={...site,translation:{...site.translation,enabled:false}};
     const projectName=site.siteName.slice(0,80);
     const result=projectId?
       await supabase.from("projects").update({name:projectName,site_data:site,updated_at:nextRevision(expectedUpdatedAt)}).eq("id",projectId).eq("user_id",user.id).eq("updated_at",expectedUpdatedAt!).select("id,updated_at").maybeSingle():

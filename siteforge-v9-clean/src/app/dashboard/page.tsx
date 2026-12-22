@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, FolderOpen, Home, BarChart3, CreditCard, Inbox, LogOut, Plus, Sparkles, Settings, CircleHelp, Upload } from "lucide-react";
+import { ArrowUpRight, FolderOpen, Home, BarChart3, CreditCard, Inbox, LogOut, Plus, Sparkles, Settings, CircleHelp, Upload, Users, LayoutTemplate } from "lucide-react";
 import { requireUser } from "@/lib/require-user";
 import { ProjectGrid } from "@/components/project-grid";
 import { Wordmark } from "@/components/wordmark";
@@ -12,7 +12,7 @@ export default async function Dashboard() {
     .select("id,name,created_at,updated_at,site_data")
     .eq("user_id", user.id).order("updated_at", { ascending: false });
 
-  const {data:publications}=await supabase.from("published_sites").select("project_id,slug,is_live,published_at").eq("owner_id",user.id);
+  const {data:publications,error:publicationError}=await supabase.from("published_sites").select("project_id,slug,is_live,published_at").eq("owner_id",user.id);
   return (
     <main className="sf-app sf-dashboard">
       <aside className="sf-sidebar">
@@ -24,6 +24,7 @@ export default async function Dashboard() {
           <Link href="/usage" className="sf-side-link"><BarChart3 size={18} /> Usage</Link>
           <Link href="/pricing" className="sf-side-link"><CreditCard size={18} /> Pricing &amp; plans</Link>
           <Link href="/inquiries" className="sf-side-link"><Inbox size={18}/> Inquiry inbox</Link>
+          <Link href="/account/reviews" className="sf-side-link"><Users size={18}/> Design reviews</Link>
           <Link href="/account" className="sf-side-link"><Settings size={18}/> Account settings</Link>
           <Link href="/help" className="sf-side-link"><CircleHelp size={18}/> Help center</Link>
         </nav>
@@ -46,14 +47,14 @@ export default async function Dashboard() {
           <Link href="/builder" className="sf-button sf-primary"><Plus size={18} /> Create website</Link>
         </header>
         <section className="sf-dash-banner">
-          <div><Sparkles size={24} className="sf-accent" /><h2>Your next idea starts here.</h2><p>{aiEnabled() ? "Describe your website and refine your generated draft." : "Describe a website and start with a template you can refine."}</p><Link href="/builder" className="sf-button sf-secondary">Open Forge Studio <ArrowUpRight size={16} /></Link></div>
+          <div><Sparkles size={24} className="sf-accent" /><h2>Your next idea starts here.</h2><p>{aiEnabled() ? "Describe your website and refine your generated draft." : "Describe a website and start with a template you can refine."}</p><div className="sf-dashboard-banner-actions"><Link href="/builder" className="sf-button sf-secondary">Open Forge Studio <ArrowUpRight size={16} /></Link><Link href="/account/import" className="sf-button sf-secondary"><LayoutTemplate size={15}/> Import draft</Link></div></div>
           <div className="sf-banner-decoration" aria-hidden="true"><div /><div /><div /></div>
         </section>
         <CreditBalance aiMode={aiEnabled()}/>
         <section id="projects" className="sf-project-section">
           <div className="sf-section-head"><h2>Saved websites</h2><Link href="/account/import" className="sf-button sf-secondary"><Upload size={15}/> Import backup</Link></div>
           {error ? <p className="sf-error" role="alert">Unable to load your projects. Refresh the page to retry.</p> : (
-          <ProjectGrid initialProjects={projects||[]} publications={publications||[]}/>)}
+          <ProjectGrid initialProjects={projects||[]} publications={publications||[]} publicationsUnavailable={!!publicationError}/>)}
         </section>
       </div>
     </main>

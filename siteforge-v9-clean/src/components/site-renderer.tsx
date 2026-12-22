@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { bestInk } from "@/lib/contrast";
 import { languageSite } from "@/lib/languages";
 import { PublicInquiry } from "./public-inquiry";
 import Link from "next/link";
@@ -23,7 +24,7 @@ function RenderContent({site,page,onPage,focusIndex}:{site:SiteDocument;page:Sit
         {s.title && (s.type === "hero" ? <h1>{s.title}</h1> : <h2>{s.title}</h2>)}
         {s.subtitle && <p>{s.subtitle}</p>}
         {s.body && <p>{s.body}</p>}
-        {s.buttonText && sectionTarget(site,s)>=0 && <a className="sf-rendered-cta" href={sectionHref(sectionTarget(site,s))} style={{background:t.primary}}>{s.buttonText}</a>}
+        {s.buttonText && sectionTarget(site,s)>=0 && <a className="sf-rendered-cta" href={sectionHref(sectionTarget(site,s))} style={{background:t.primary,color:bestInk(t.primary)}}>{s.buttonText}</a>}
         {s.items && <div className="sf-rendered-items">{s.items.map((item,j) => <article key={j} style={{borderColor:`${t.text}24`}}><h3>{item.title}</h3><p>{item.description}</p></article>)}</div>}
       </section>)}
       <div className="sf-rendered-brand"><Link href="/" target="_blank" rel="noreferrer">Made with <strong>siteforge<span>.</span></strong></Link></div>

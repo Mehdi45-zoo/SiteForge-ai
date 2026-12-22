@@ -51,7 +51,13 @@ function crc32(data:Uint8Array){
  return (crc^0xffffffff)>>>0;
 }
 export function sourceZip(files:DeveloperFiles):Uint8Array {
- const entries=FILE_NAMES.map(name=>({name:encoder.encode(name),data:encoder.encode(files[name])}));
+ return zipEntries(Object.fromEntries(FILE_NAMES.map(name=>[name,files[name]])));
+}
+export function zipEntries(files:Record<string,string|Uint8Array>):Uint8Array {
+ const names=Object.keys(files);
+ if(!names.length||names.length>100||names.some(n=>n.length>180||!n.split("/").every(part=>/^[A-Za-z0-9_.-]+$/.test(part)&&part!=="."&&part!=="..")))throw new Error("Invalid export filenames.");
+ const entries=names.map(name=>({name:encoder.encode(name),data:typeof files[name]==="string"?encoder.encode(files[name] as string):files[name] as Uint8Array}));
+ if(entries.reduce((sum,entry)=>sum+entry.data.length,0)>10_000_000)throw new Error("Source export is too large.");
  let localSize=0,centralSize=0;
  for(const e of entries){localSize+=30+e.name.length+e.data.length;centralSize+=46+e.name.length;}
  const output=new Uint8Array(localSize+centralSize+22),view=new DataView(output.buffer);

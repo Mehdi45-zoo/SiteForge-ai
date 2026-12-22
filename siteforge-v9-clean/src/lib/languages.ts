@@ -10,5 +10,5 @@ export function addAlternate(site:SiteDocument):SiteDocument{
 }
 export function updateAlternate(site:SiteDocument,updated:SiteDocument):SiteDocument{
  if(!site.translation)return site;
- return {...site,theme:updated.theme,design:updated.design,contactForm:updated.contactForm,translation:{...site.translation,siteName:updated.siteName,businessType:updated.businessType,description:updated.description,sections:updated.sections}};
+ return {...site,theme:updated.theme,design:updated.design,contactForm:updated.contactForm,translation:{...site.translation,enabled:false,siteName:updated.siteName,businessType:updated.businessType,description:updated.description,sections:updated.sections}};
 }

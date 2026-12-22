@@ -14,6 +14,8 @@ const items=[
  ["Service readiness",true,"A minimal database readiness endpoint is available. It is not an external uptime monitor."],
  ["Privacy requests and website reports",true,"Beta request registry and category-only reporting. Operator review, verified contact and retention processes still required."],
  ["Database hardening (V22)",true,"Private privileged RPC implementations, public field allowlist and direct mutation ceilings; requires verified migration."],
+ ["Design reviews",false,"Read-only account-to-account snapshots are implemented in V40. Private review storage migration requires staging acceptance before activation."],
+ ["Website source export",true,"Download a static HTML/CSS package with page navigation and optional curated illustration. No connected GitHub sync, backend or live deployment is included."],
  ["Public launch review",false,"Authenticated browser acceptance, provider routing, wider abuse and security review, privacy/terms, external alerting and managed disaster recovery remain pending."]
 ] as const;
 export const dynamic="force-dynamic";

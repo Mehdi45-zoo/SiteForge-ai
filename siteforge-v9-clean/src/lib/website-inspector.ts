@@ -1,22 +1,15 @@
 import type { SiteDocument } from "./types";
 import { sectionTarget,sitePages } from "./site-navigation";
 export type Check={name:string;ok:boolean;detail:string};
-function lum(hex:string){
- if(!/^#[0-9a-f]{6}$/i.test(hex))return 0;
- const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
- return .2126*r+.7152*g+.0722*b;
-}
+import { contrastRatio,bestInk } from "./contrast";
 export function inspect(site:SiteDocument):Check[]{
  const hero=site.sections.filter(s=>s.type==="hero");
  const contact=site.sections.find(s=>s.type==="contact");
  const buttonIssues=site.sections.filter(s=>s.buttonText&&sectionTarget(site,s)<0);
  const emptyTitles=site.sections.filter(s=>s.type!=="footer"&&!s.title?.trim());
  const text=JSON.stringify(site.sections);
- const ratio=(a:string,b:string)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
- const contrast=ratio(site.theme.text,site.theme.background);
- const primary=site.theme.primary;
- const bright=(parseInt(primary.slice(1,3),16)*.299+parseInt(primary.slice(3,5),16)*.587+parseInt(primary.slice(5,7),16)*.114)>155;
- const buttonContrast=ratio(primary,(site.design||site.templateId)&&bright?"#121216":"#FFFFFF");
+ const contrast=contrastRatio(site.theme.text,site.theme.background);
+ const buttonContrast=contrastRatio(site.theme.primary,bestInk(site.theme.primary));
  return [
   {name:"Main heading",ok:hero.length===1&&!!hero[0]?.title?.trim(),detail:"Use exactly one clear hero heading."},
   {name:"Search description",ok:site.description.trim().length>=40&&site.description.length<=160,detail:"Aim for a specific 40–160 character description."},

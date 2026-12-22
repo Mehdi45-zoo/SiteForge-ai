@@ -1,7 +1,8 @@
 "use client";
 import { ArrowDown,ArrowUp,CheckCircle2,AlertCircle,Plus,Trash2,Palette,Save } from "lucide-react";
 import type { SiteDocument,SiteSection } from "@/lib/types";
-import { templates } from "@/lib/templates";
+import { SearchPreview } from "./search-preview";
+import { VisualAssets } from "./visual-assets";
 import { inspect } from "@/lib/website-inspector";
 import { reorderLinks,sectionTarget,sectionHref } from "@/lib/site-navigation";
 import { DesignDirections } from "./design-directions";
@@ -23,7 +24,7 @@ export function VisualEditor({site,index,setIndex,onChange,onSave,busy,dirty,mod
  function remove(){if(index===0||index===site.sections.length-1||section.type==="contact"||site.sections.length<=3)return;onChange({...site,sections:reorderLinks(site.sections.filter((_,i)=>i!==index),i=>i===index?-1:i>index?i-1:i)});setIndex(Math.max(0,index-1));}
  const field=(label:string,value:string,onValue:(v:string)=>void,max:number,multiline=false)=><label className="sf-editor-field">{label}{multiline?<textarea className="sf-input" value={value} onChange={e=>onValue(e.target.value)} maxLength={max} rows={3}/>:<input className="sf-input" value={value} onChange={e=>onValue(e.target.value)} maxLength={max}/>}</label>;
  return <div className="sf-editor-body">
-  {mode==="inspect"?<><h2>Website inspector</h2><p className="sf-muted">Review automated checks before publishing. These are basic checks, not a complete accessibility or SEO audit.</p>{inspect(site).map(c=><div key={c.name} className="sf-inspector-item">{c.ok?<CheckCircle2 size={17} className="sf-check-ok"/>:<AlertCircle size={17} className="sf-check-warn"/>}<div><strong>{c.name}</strong><p>{c.detail}</p></div></div>)}
+  {mode==="inspect"?<><h2>Website inspector</h2><p className="sf-muted">Review automated checks before publishing. These are basic checks, not a complete accessibility or SEO audit.</p><SearchPreview site={site} busy={busy} onChange={onChange}/>{inspect(site).map(c=><div key={c.name} className="sf-inspector-item">{c.ok?<CheckCircle2 size={17} className="sf-check-ok"/>:<AlertCircle size={17} className="sf-check-warn"/>}<div><strong>{c.name}</strong><p>{c.detail}</p></div></div>)}
   </>:mode==="brand"?<><h2>Brand Studio</h2><p className="sf-muted">Choose a visual direction and personalize your identity without AI credits.</p><h3>Complete design directions</h3><DesignDirections site={site} onChange={onChange}/><h3>Color palettes</h3><div className="sf-palette-grid">{palettes.map(p=><button key={p.name} type="button" onClick={()=>onChange({...site,theme:{...p.theme}})}><span className="sf-palette-swatches">{Object.values(p.theme).map((v,i)=><i key={i} style={{background:v}}/>)}</span>{p.name}</button>)}</div>
   {field("Business / site name",site.siteName,siteName=>onChange({...site,siteName}),80)}
   {field("Wordmark symbol (optional, up to 6 characters)",site.design?.brandMark||"",brandMark=>changeDesign({brandMark}),6)}
@@ -33,7 +34,7 @@ export function VisualEditor({site,index,setIndex,onChange,onSave,busy,dirty,mod
   <div className="sf-editor-colors">{(["primary","background","text","accent"] as const).map(k=><label key={k}><input type="color" value={site.theme[k]} onChange={e=>onChange({...site,theme:{...site.theme,[k]:e.target.value}})}/><span>{k}</span></label>)}</div>
   <label className="sf-editor-field">Typography<select className="sf-input" value={site.design?.typography||"modern"} onChange={e=>changeDesign({typography:e.target.value as "modern"|"serif"})}><option value="modern">Modern sans serif</option><option value="serif">Editorial serif</option></select></label>
   <h3><Palette size={17}/> Design variations</h3><div className="sf-design-options">{(["split","centered","editorial"] as const).map(layout=><button type="button" aria-pressed={(site.design?.layout||"split")===layout} key={layout} onClick={()=>changeDesign({layout,typography:layout==="editorial"?"serif":"modern"})}><span className={`sf-layout-sketch ${layout}`}><i/><i/></span>{layout}</button>)}</div>
-  <label className="sf-editor-field">Illustrative hero visual<select className="sf-input" value={site.design?.visual||site.templateId||"none"} onChange={e=>changeDesign({visual:e.target.value as NonNullable<SiteDocument["design"]>["visual"]})}><option value="none">Abstract design / no photo</option>{templates.map(t=><option key={t.id} value={t.id}>{t.name} · {t.label}</option>)}</select></label>
+  <VisualAssets site={site} onSelect={visual=>changeDesign({visual})}/>
   </>:<><h2>Visual editor</h2><p className="sf-muted">Select a section or click it in the preview. Manual editing does not use AI credits.</p>
   {field("Website name",site.siteName,siteName=>onChange({...site,siteName}),80)}
   {field("Search description",site.description,description=>onChange({...site,description}),500,true)}
