@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, FolderOpen, Home, BarChart3, CreditCard, Inbox, LogOut, Plus, Sparkles, Settings, CircleHelp } from "lucide-react";
+import { ArrowUpRight, FolderOpen, Home, BarChart3, CreditCard, Inbox, LogOut, Plus, Sparkles, Settings, CircleHelp, Upload } from "lucide-react";
 import { requireUser } from "@/lib/require-user";
 import { ProjectGrid } from "@/components/project-grid";
 import { Wordmark } from "@/components/wordmark";
@@ -51,7 +51,7 @@ export default async function Dashboard() {
         </section>
         <CreditBalance aiMode={aiEnabled()}/>
         <section id="projects" className="sf-project-section">
-          <div className="sf-section-head"><h2>Saved websites</h2></div>
+          <div className="sf-section-head"><h2>Saved websites</h2><Link href="/account/import" className="sf-button sf-secondary"><Upload size={15}/> Import backup</Link></div>
           {error ? <p className="sf-error" role="alert">Unable to load your projects. Refresh the page to retry.</p> : (
           <ProjectGrid initialProjects={projects||[]} publications={publications||[]}/>)}
         </section>

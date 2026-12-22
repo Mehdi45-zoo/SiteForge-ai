@@ -10,7 +10,7 @@ const items=[
  ["Custom domains",false,"Workspace domain requests and optional DNS TXT checks are available. Hosting assignment, live routing and TLS remain pending."],
  ["Metered AI generation",false,"Provider activation, measured usage, moderation and operational limits require separate review."],
  ["Paid subscriptions",false,"No checkout or paid entitlements are active."],
- ["Request protection and draft backups",true,"Account API rate limits use the database. Private JSON draft downloads are available; they are not hosted disaster recovery."],
+ ["Request protection and draft backups",true,"Account API rate limits use the database. Private JSON draft downloads and individual new-draft imports are available; they are not hosted disaster recovery."],
  ["Service readiness",true,"A minimal database readiness endpoint is available. It is not an external uptime monitor."],
  ["Privacy requests and website reports",true,"Beta request registry and category-only reporting. Operator review, verified contact and retention processes still required."],
  ["Database hardening (V22)",true,"Private privileged RPC implementations, public field allowlist and direct mutation ceilings; requires verified migration."],
